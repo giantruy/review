@@ -26,6 +26,19 @@ The APSC 172 site (Engineering Analysis I) is in [`apsc172/`](apsc172/). Open `a
 
 Files: `index.html`, `app.js` (routing and rendering), `data.js` (questions and topics), `gen.js` (generated practice, hard problems and mock exam templates), `img/` (notes and formula sheet), `p/` (question and solution images bundled per topic).
 
+## APSC 180 Final Exam Study Site
+
+The APSC 180 site (Statics) is in [`apsc180/`](apsc180/). It works on GitHub Pages, through a local web server, or opened straight from the file system.
+
+- 12 units (units and significant figures, 2D and 3D force vectors, position vectors and the dot product, particle equilibrium in 2D and 3D, moments, moments about an axis and couples, equivalent systems and distributed loads, rigid-body equilibrium, trusses/frames/machines, friction): in-class notes and lecture slides first, then 212 questions from easy to exam-level, each with a "Show solution" toggle labelled by source (official, answer key/textbook, or written for the guide)
+- Course questions shown as screenshots from the tutorials, Extra Practice sets and review sessions; new practice questions where the course had none
+- Mock final generator: 8 whole-course questions from a numbered seed (so an exam can be reloaded), 150-minute timer, worked solutions
+- Challenge problems (hard word problems and easily confused points) with buttons for random harder variants
+- Formula sheet (the official midterm sheet, summary tables and exam traps) and search
+- Progress is saved in your browser's localStorage
+
+Files (in `apsc180/`): `index.html`, `style.css`, `data/content.js` (notes and questions, maths pre-rendered with KaTeX), `js/app.js` (routing and rendering), `js/generators.js` (mock final and challenge generators), `js/draw.js` (figures for generated questions), `js/lib.js` (helpers), `vendor/katex/` (KaTeX with fonts inlined), `img/` (question screenshots, lecture slides, figures).
+
 ## APSC 182 Final Exam Study Site
 
 The APSC 182 site (Matter and Energy I) is in [`apsc182/`](apsc182/). Open it through a local web server (for example `python3 -m http.server`, then visit `/apsc182/`) or on GitHub Pages.

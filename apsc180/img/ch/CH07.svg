@@ -1,0 +1,14 @@
+<svg width="460" height="290" viewBox="0 0 460 290" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif" font-size="15" fill="none" stroke="#1b2230" stroke-width="1.6"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#1b2230" stroke="none"/></marker></defs><rect x="0" y="0" width="100%" height="100%" fill="#fff" stroke="none"/>
+<line x1="60" y1="240" x2="340" y2="30" stroke="#6b7a90" stroke-width="9" stroke-linecap="round"/>
+<path d="M60,246 l-13,22 h26z" fill="#dfe4ec"/><line x1="38" y1="268" x2="82" y2="268"/>
+<circle cx="340" cy="42" r="6"/><rect x="326" y="48" width="28" height="220" fill="#ece9e2"/>
+<text x="44" y="236" fill="#1b2230" stroke="none" text-anchor="end">A</text>
+<text x="318" y="26" fill="#1b2230" stroke="none" text-anchor="end">B</text>
+<path d="M200,200 h56 v-42 z" stroke-width="1"/>
+<text x="228" y="216" fill="#1b2230" stroke="none" text-anchor="middle">4</text>
+<text x="264" y="184" fill="#1b2230" stroke="none" text-anchor="start">3</text>
+<text x="214" y="174" fill="#1b2230" stroke="none" text-anchor="middle">5</text>
+<g stroke-width="1"><line x1="60" y1="276" x2="340" y2="276"/><line x1="60" y1="270" x2="60" y2="282"/><line x1="340" y1="270" x2="340" y2="282"/><line x1="400" y1="30" x2="400" y2="240"/><line x1="394" y1="30" x2="406" y2="30"/><line x1="394" y1="240" x2="406" y2="240"/></g>
+<text x="200" y="272" fill="#1b2230" stroke="none" text-anchor="middle">4 m</text>
+<text x="410" y="140" fill="#1b2230" stroke="none" text-anchor="start">3 m</text>
+</svg>
