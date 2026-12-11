@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APSC 169 Final Exam Study Site</title>
+<meta name="claude:search" content="A study website for a first-year sustainable engineering design course: unit-by-unit lecture notes with key slides, followed by practice questions ordered from easy to hard with show-solution toggles. Includes a randomized timed mock final exam generator, challenge problems, past papers grouped by source, a formula sheet and progress tracking. Like an interactive exam review guide or course workbook.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button id="menuBtn" class="menu-btn" aria-label="Open navigation">☰</button>
+  <a href="#home" class="brand">APSC 169 <span>Sustainable Engineering Design · Final Review</span></a>
+  <div class="top-progress" id="topProgress"></div>
+</header>
+<div class="layout">
+  <nav id="sidebar" class="sidebar" aria-label="Units"></nav>
+  <main id="main" class="main" tabindex="-1"></main>
+</div>
+<div id="lightbox" class="lightbox" hidden><img alt=""><p></p></div>
+<script src="data1.js"></script>
+<script src="data2.js"></script>
+<script src="gen.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
