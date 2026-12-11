@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APSC 182 final exam study site</title>
+<meta name="description" content="Exam-prep study site for APSC 182 Matter and Energy I: in-class notes, course questions from easy to max with solutions, a mock final generator and harder problems.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<style>
+/* An exam booklet on graph paper, same family as the APSC 169 and 172 sites; teal ink marks the APSC 182 site. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6f6,#101515);--paper:light-dark(#ffffff,#192022);--ink:light-dark(#1a2022,#e5eaea);--mute:light-dark(#56656a,#97a6aa);
+--line:light-dark(#d9e2e3,#29343a);--grid:light-dark(#e3eded,#1a2326);--blue:light-dark(#0b6b6b,#6fd2cc);--blue2:light-dark(#e1f3f2,#14302f);
+--red:light-dark(#c8352b,#ff8177);--red2:light-dark(#fdecea,#3a1f1d);--ok:light-dark(#1f7a52,#6fd3a2);--ok2:light-dark(#e5f5ec,#16302a);
+--d1:light-dark(#3f86c8,#7fb0ff);--d2:light-dark(#0b6b6b,#6fd2cc);--d3:light-dark(#b8571c,#ffab73);--d4:light-dark(#c8352b,#ff8177)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line)}
+.top h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
+.top h1 a{color:inherit;text-decoration:none}
+.top .sp{flex:1}
+.menu,.theme{border:1px solid var(--line);background:var(--paper);border-radius:8px;min-height:44px;padding:0 12px}
+.menu{display:none}
+.tabs{display:flex;gap:4px;overflow-x:auto}
+.tabs a{flex:none;text-decoration:none;color:var(--ink);padding:8px 12px;border-radius:8px;font-weight:500;font-size:15px}
+.tabs a.on{background:var(--blue2);color:var(--blue)}
+.wrap{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:calc(100vh - 60px)}
+nav.side{position:sticky;top:61px;height:calc(100vh - 61px);overflow:auto;padding:14px 12px 40px;border-right:1px solid var(--line);background:var(--paper)}
+.side input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+.unit{margin-top:14px}
+.unit>b{display:block;font-size:13px;color:var(--mute);font-weight:600;padding:4px 8px}
+.side a.tp{display:flex;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:7px;text-decoration:none;color:var(--ink);font-size:14.5px;line-height:1.3}
+.side a.tp:hover{background:var(--bg)}.side a.tp.on{background:var(--blue2);color:var(--blue);font-weight:600}
+.side a.tp i{font-style:normal;color:var(--mute);font-size:12.5px;flex:none}
+.meter{height:4px;background:var(--line);border-radius:3px;overflow:hidden;margin:3px 8px 0;display:flex}
+.meter span{display:block;height:100%;background:var(--ok)}.meter span.r{background:var(--red)}
+main{padding:clamp(18px,3vw,40px) max(4vw,16px) 80px;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+.col{max-width:980px;margin:0 auto}
+h2.title{font-size:clamp(28px,4vw,42px);line-height:1.08;margin:6px 0 10px;text-wrap:balance}
+.kick{color:var(--mute);font-size:15px;margin:0}
+.lede{max-width:70ch;color:var(--mute)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:16px 0}
+.card h3{margin:0 0 8px;font-size:19px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--paper);border-radius:999px;min-height:40px;padding:6px 14px;font-size:14.5px}
+.chip.on{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0d1a1a)}
+.btn{border:0;background:var(--blue);color:light-dark(#fff,#0d1a1a);border-radius:9px;min-height:44px;padding:8px 18px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}
+.btn.ghost{background:transparent;color:var(--blue);border:1px solid var(--blue)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;border:1px solid currentColor;white-space:nowrap}
+.d1{color:var(--d1)}.d2{color:var(--d2)}.d3{color:var(--d3)}.d4{color:var(--d4)}
+.qc{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:14px 0;overflow:hidden}
+.qc.ok{border-color:var(--ok)}.qc.miss{border-color:var(--red)}
+.qh{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.qh .src{color:var(--mute);flex:1 1 260px}
+.qh .src a{color:inherit}
+.qh .tag{font-size:12.5px;font-weight:600;color:var(--blue);background:var(--blue2);border-radius:6px;padding:2px 8px}
+.qh .tag.gen{color:var(--d3);background:light-dark(#fff1e6,#33241a)}
+.qb{padding:14px 16px;background:#fff;color:#1b1f24}
+.qb img,.qb svg.fig{display:block;width:100%;max-width:780px;height:auto;margin:10px auto}
+.qb svg.fig{max-width:560px}
+.html{font-size:16.5px;max-width:780px;margin:0 auto}
+.html p{margin:.5em 0}.html ol,.html ul{margin:.4em 0;padding-left:1.4em}
+.qf{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 14px;border-top:1px solid var(--line)}
+.qf .sp{flex:1}
+.mk{border:1px solid var(--line);background:var(--paper);border-radius:8px;min-height:40px;padding:4px 12px;font-size:14px}
+.mk.on[data-v=ok]{background:var(--ok2);border-color:var(--ok);color:var(--ok);font-weight:600}
+.mk.on[data-v=miss]{background:var(--red2);border-color:var(--red);color:var(--red);font-weight:600}
+.mk.on[data-v=rev]{background:var(--blue2);border-color:var(--blue);color:var(--blue);font-weight:600}
+.sol{display:none;border-top:2px dashed var(--line);background:#fff;color:#1b1f24;padding:14px 16px}
+.qc.open .sol,.sol.show{display:block}
+.sol .lab{font-size:13px;font-weight:600;margin:12px auto 8px;color:#0b6b6b;max-width:780px}
+.sol .lab.gen{color:#b8571c}
+.sol img{display:block;width:100%;max-width:780px;height:auto;margin:0 auto 8px;border:1px solid #e2e6ea}
+.sol .note{font-size:14px;color:#7a4b00;background:#fff6e0;border-radius:8px;padding:8px 12px;margin:10px auto;max-width:780px}
+.ansl{max-width:780px;margin:0 auto 6px;padding:8px 12px;background:#e9f6f4;border-radius:8px}
+table.mini{border-collapse:collapse;margin:8px 0;font-size:15px}table.mini td,table.mini th{border:1px solid #ccd5d8;padding:4px 8px;text-align:left}
+.notes{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:18px 0}
+.notes>summary{cursor:pointer;padding:14px 18px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:10px;min-height:44px;align-items:center}
+.notes>summary::-webkit-details-marker{display:none}
+.notes>summary:after{content:"Show";font-weight:500;color:var(--blue);font-size:14px}
+.notes[open]>summary:after{content:"Hide"}
+.nb{padding:4px 22px 18px;border-top:1px solid var(--line)}
+.nb h4{margin:18px 0 6px;font-size:17px;color:var(--blue)}
+.nb ul{padding-left:1.3em;margin:.3em 0}.nb li{margin:.25em 0}
+.nb .eq{background:var(--bg);border-radius:8px;padding:8px 12px;margin:8px 0;overflow-x:auto}
+.nb .warn{border-left:4px solid var(--d3);background:light-dark(#fff6ec,#2c2219);padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0}
+.nb .key{border-left:4px solid var(--blue);background:var(--blue2);padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0}
+.nb table{border-collapse:collapse;font-size:15px;margin:8px 0}.nb td,.nb th{border:1px solid var(--line);padding:5px 9px;text-align:left}
+.pages{background:#fff}
+.pages img{display:block;width:100%;height:auto;border-bottom:1px solid #dde}
+.sec{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:30px 0 6px;flex-wrap:wrap}
+.sec h3{font-size:22px;margin:0}
+.filters{position:sticky;top:61px;z-index:5;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);display:grid;gap:6px}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:30px;flex-wrap:wrap}
+.pager a{flex:1 1 220px;text-decoration:none;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 16px;color:var(--ink)}
+.pager small{display:block;color:var(--mute)}
+.count{font-size:clamp(40px,7vw,64px);font-weight:700;line-height:1}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;display:flex}
+.bar .g{background:var(--ok)}.bar .r{background:var(--red)}.bar .b{background:var(--blue)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ucard{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.ucard h3{margin:0 0 2px;font-size:18px}.ucard ol{margin:8px 0 0;padding-left:1.2em;font-size:14.5px}
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px}
+.tbl th,.tbl td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.choices{display:grid;gap:8px;margin:10px auto 0;max-width:780px}
+.choice{text-align:left;border:1px solid #cfd6e0;background:#fff;color:#1b1f24;border-radius:9px;min-height:44px;padding:8px 12px}
+.choice.pick{border:2px solid #0b6b6b;background:#e9f6f4}
+.choice.right{border:2px solid #1f7a52;background:#e5f5ec}.choice.wrong{border:2px solid #c8352b;background:#fdecea}
+.timer{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--red)}
+.selfm{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px;padding:10px 16px;border-top:1px solid var(--line)}
+.selfm button{min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.selfm button.on{background:var(--blue);color:light-dark(#fff,#0d1a1a);border-color:var(--blue)}
+.mockbar{position:sticky;top:61px;z-index:6;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin:12px 0}
+.mockbar .sp{flex:1}
+.part{margin:28px 0 4px;font-size:20px}
+.empty{color:var(--mute);padding:20px;text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:14px;color:var(--mute)}
+.formula h3{margin:22px 0 6px;color:var(--blue);font-size:19px}
+.formula .grid2{gap:6px 18px}
+.formula .eq{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 12px;overflow-x:auto}
+.formula .eq small{display:block;color:var(--mute);font-size:13px}
+.katex{font-size:1.05em}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}nav.side{position:fixed;left:0;top:61px;width:min(330px,88vw);z-index:30;transform:translateX(-102%);transition:transform .2s;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+ body.nav nav.side{transform:none}.menu{display:inline-flex;align-items:center}}
+@media(max-width:700px){.top h1{display:none}.hero{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.qh .src{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){nav.side{transition:none}}
+@media print{.top,nav.side,.qf,.filters,.mockbar,.pager{display:none!important}.wrap{display:block}main{background:none;padding:0}.sol{display:block!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="menu" id="menuBtn" aria-label="Open topic list" aria-expanded="false">Topics</button>
+  <h1><a href="#home">APSC 182 · Final exam prep</a></h1>
+  <span class="sp"></span>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#home" data-r="home">Home</a><a href="#t/1.1" data-r="t">Units</a><a href="#mock" data-r="mock">Mock final</a><a href="#hard" data-r="hard">Harder problems</a><a href="#sources" data-r="sources">By source</a><a href="#formula" data-r="formula">Formula sheet</a><a href="#review" data-r="review">Review list</a>
+  </nav>
+  <button class="theme" id="themeBtn" aria-label="Switch light or dark theme">◐</button>
+</header>
+<div class="wrap">
+  <nav class="side" id="side" aria-label="Units and topics">
+    <input id="search" type="search" placeholder="Search questions (e.g. buffer, Tutorial 3)" aria-label="Search questions">
+    <div id="tree"></div>
+  </nav>
+  <main><div class="col" id="view"><p class="empty">Loading the course material…</p></div></main>
+</div>
+<script src="aq.js"></script>
+<script src="d1.js"></script>
+<script src="d2.js"></script>
+<script src="d3.js"></script>
+<script src="d4.js"></script>
+<script src="d5.js"></script>
+<script src="d6.js"></script>
+<script src="formula.js"></script>
+<script src="gen.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/mhchem.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
