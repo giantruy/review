@@ -28,6 +28,12 @@ new MutationObserver(()=>hydrate(document.getElementById('view'))).observe(docum
 function math(el){if(window.renderMathInElement){try{renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});}catch(e){}}else{pendingMath.push(el);}}
 const pendingMath=[];
 /* ---------- question card ---------- */
+const FILES=D.files||[];
+const fileUrl=(o)=>`${FILES[o[0]].f}#page=${o[1]}`;
+function fileLinks(q){if(!q.of)return '';
+  let h=`<a class="btn ghost flink" href="${fileUrl(q.of)}" target="_blank" rel="noopener" title="${esc(FILES[q.of[0]].name)}">Open file · p. ${q.of[1]}</a>`;
+  if(q.osf)h+=`<a class="btn ghost flink" href="${fileUrl(q.osf)}" target="_blank" rel="noopener" title="${esc(FILES[q.osf[0]].name)}">Solution file · p. ${q.osf[1]}</a>`;
+  return h;}
 function solLabel(q){
   if(q.kind==='gen'||q.sk==='generated')return ['gen','Generated solution — written for this site (no official solution in the course files). Checked step by step.'];
   if(q.sk==='answer')return ['','Official answer from the homework appendix (final answers only).'];
@@ -45,11 +51,11 @@ function card(q,opts={}){
   if(q.sh)sol+=`<div class="html">${q.sh}</div>`;
   return `<article class="qc ${st}" data-id="${esc(q.id)}">
   <div class="qh"><span class="pill d${q.diff}"><span class="dots">${'●'.repeat(q.diff)}${'○'.repeat(4-q.diff)}</span>${DIFF[q.diff]}</span>
-  <span class="tag ${q.kind==='gen'?'gen':''}">${KIND[q.kind]}</span>${q.rec?'<span class="tag">Recommended (boxed)</span>':''}
+  <span class="tag ${q.kind==='gen'||q.kind==='ch'?'gen':''}">${KIND[q.kind]}</span>${q.rec?'<span class="tag">Recommended (boxed)</span>':''}
   <span class="src">${opts.topic?`<a href="#${q.t}">${esc(T.title)}</a> · `:''}${esc(q.src)}</span><span class="min">~${est(q)} min</span></div>
   <div class="qb">${body}</div>
   <div class="sol">${sol}</div>
-  <div class="qf"><button class="btn ghost" data-a="sol">Show solution</button><span class="sp"></span>
+  <div class="qf"><button class="btn ghost" data-a="sol">Show solution</button>${fileLinks(q)}<span class="sp"></span>
   <button class="mk ${st==='ok'?'on':''}" data-a="mk" data-v="ok">Got it</button><button class="mk ${st==='miss'?'on':''}" data-a="mk" data-v="miss">Missed</button><button class="mk ${st==='rev'?'on':''}" data-a="mk" data-v="rev">Review later</button></div></article>`;
 }
 document.addEventListener('click',e=>{
@@ -232,6 +238,69 @@ function hardView(){
   $('#draw').onclick=()=>{chSet=null;hardView();};
   $('#all').onclick=()=>{chSet.all=!chSet.all;hardView();};
 }
+/* ---------- question bank ---------- */
+const BKIND={hw:'Homework',tut:'Tutorial',wp:'Word problem',mt:'Midterm',gen:'Generated practice',ch:'Hard problem (generated)'};
+KIND.ch='Hard problem';
+const CHQ=G.CH.map((c,i)=>({id:'ch-'+i,t:c.t,u:c.t.slice(0,2),diff:4,kind:'ch',src:`Hard problem · ${c.c}`,html:c.q,sh:c.s,sk:'generated',q:[],s:[],i:20000+i}));
+let bank=store.get('bank',null);
+if(!bank||!Array.isArray(bank.t))bank={t:[],d:[],k:['hw','tut','wp','mt'],rec:false,only:'',order:'topic'};
+bank.n=20;
+const saveBank=()=>{const {n,...rest}=bank;store.set('bank',rest);};
+function bankList(){
+  const ts=new Set(bank.t);
+  let list=Object.values(Q).concat(bank.k.includes('ch')?CHQ:[]).filter(q=>ts.has(q.t)&&(!bank.d.length||bank.d.includes(q.diff))&&bank.k.includes(q.kind)&&(!bank.rec||q.rec)
+    &&(!bank.only||(bank.only==='todo'?!prog[q.id]:(prog[q.id]==='miss'||prog[q.id]==='rev'))));
+  if(bank.order==='topic')list.sort((a,b)=>ORDER.indexOf(a.t)-ORDER.indexOf(b.t)||a.diff-b.diff||(kindRank[a.kind]||5)-(kindRank[b.kind]||5)||a.i-b.i);
+  else if(bank.order==='diff')list.sort((a,b)=>a.diff-b.diff||ORDER.indexOf(a.t)-ORDER.indexOf(b.t)||a.i-b.i);
+  else{const seed=bank.seed||1;const h=x=>{let v=seed;for(const c of x.id)v=(v*31+c.charCodeAt(0))%1000003;return v;};list.sort((a,b)=>h(a)-h(b));}
+  return list;
+}
+function bankView(){
+  const units=D.units.map(u=>{const all=u.topics.every(t=>bank.t.includes(t.id)),some=u.topics.some(t=>bank.t.includes(t.id));
+    return `<div class="bu"><label class="bul"><input type="checkbox" data-u="${u.id}" ${all?'checked':''} ${!all&&some?'data-ind="1"':''}> <b>${esc(u.title)}</b></label>
+    <div class="bts">${u.topics.map(t=>`<label class="btp"><input type="checkbox" data-t="${t.id}" ${bank.t.includes(t.id)?'checked':''}> <span>${esc(t.title)}</span> <span class="kick">${TOP[t.id].qs.length}</span></label>`).join('')}</div></div>`;}).join('');
+  $('#view').innerHTML=`<p class="kick">Pick what you want to focus on</p><h2 class="title">Question bank</h2>
+  <p class="lede">Choose units or topics and the kinds of question you want, and get one page of just the questions, with no notes in between. Course questions have links that open the original file at the right page.</p>
+  <div class="card"><div class="row" style="justify-content:space-between"><b>Units and topics</b><span class="row"><button class="chip" id="ball">Select all</button><button class="chip" id="bnone">Clear</button></span></div>
+  <div class="btree" id="btree">${units}</div></div>
+  <div class="card"><b>Difficulty</b> <span class="kick">(none selected means all)</span><div class="row" style="margin-top:8px" id="bd">${[1,2,3,4].map(d=>`<button class="chip ${bank.d.includes(d)?'on':''}" data-d="${d}">${DIFF[d]}</button>`).join('')}</div>
+  <div style="margin-top:14px"><b>Sources</b></div><div class="row" style="margin-top:8px" id="bk">${Object.entries(BKIND).map(([k,v])=>`<button class="chip ${bank.k.includes(k)?'on':''}" data-k="${k}">${v}</button>`).join('')}</div>
+  <div style="margin-top:14px"><b>Show</b></div><div class="row" style="margin-top:8px" id="bo">
+  ${[['','Everything'],['todo','Not yet marked'],['weak','Missed or review later']].map(([k,v])=>`<button class="chip ${bank.only===k?'on':''}" data-o="${k}">${v}</button>`).join('')}
+  <button class="chip ${bank.rec?'on':''}" data-x="rec">Recommended (boxed) only</button></div>
+  <div style="margin-top:14px"><b>Order</b></div><div class="row" style="margin-top:8px" id="bord">
+  ${[['topic','By topic, easy to max'],['diff','All easy first, then harder'],['shuffle','Shuffled']].map(([k,v])=>`<button class="chip ${bank.order===k?'on':''}" data-r="${k}">${v}</button>`).join('')}</div></div>
+  <div class="sec"><h3 id="bh"></h3><span class="kick" id="bc"></span></div><div id="bl"></div>`;
+  $$('#btree input[data-ind]').forEach(i=>i.indeterminate=true);
+  const draw=()=>{const list=bankList();const mins=list.reduce((a,q)=>a+est(q),0);
+    $('#bh').textContent=bank.t.length?`${list.length} question${list.length===1?'':'s'}`:'No topics selected';
+    $('#bc').textContent=list.length?`about ${mins>=90?(mins/60).toFixed(1)+' h':mins+' min'} of work`:'';
+    const shown=list.slice(0,bank.n);
+    $('#bl').innerHTML=(bank.t.length?'':'<p class="lede">Tick at least one unit or topic above.</p>')+shown.map(q=>card(q,{topic:true})).join('')+
+      (list.length>bank.n?`<p style="text-align:center"><button class="btn ghost" id="bmore">Show ${Math.min(20,list.length-bank.n)} more (${list.length-bank.n} left)</button></p>`:'')+
+      (bank.t.length&&!list.length?'<p class="lede">No questions match. Try more difficulties or sources.</p>':'');
+    const m=$('#bmore');if(m)m.onclick=()=>{bank.n+=20;draw();};math($('#bl'));};
+  const upd=()=>{saveBank();bank.n=20;const y=window.scrollY;bankView();window.scrollTo(0,y);};
+  $('#btree').onchange=e=>{const i=e.target;if(i.dataset.u){const ids=UNIT[i.dataset.u].topics.map(t=>t.id);bank.t=bank.t.filter(x=>!ids.includes(x));if(i.checked)bank.t.push(...ids);}
+    else if(i.dataset.t){bank.t=bank.t.filter(x=>x!==i.dataset.t);if(i.checked)bank.t.push(i.dataset.t);}upd();};
+  $('#ball').onclick=()=>{bank.t=[...ORDER];upd();};$('#bnone').onclick=()=>{bank.t=[];upd();};
+  $('#bd').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;bank.d=bank.d.includes(d)?bank.d.filter(x=>x!==d):[...bank.d,d];upd();};
+  $('#bk').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;bank.k=bank.k.includes(k)?bank.k.filter(x=>x!==k):[...bank.k,k];upd();};
+  $('#bo').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.x)bank.rec=!bank.rec;else bank.only=b.dataset.o;upd();};
+  $('#bord').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;bank.order=b.dataset.r;if(bank.order==='shuffle')bank.seed=1+Math.floor(Math.random()*1e6);upd();};
+  draw();
+}
+/* ---------- source files ---------- */
+function filesView(){
+  const cnt={};D.questions.forEach(q=>{if(q.of)cnt[q.of[0]]=(cnt[q.of[0]]||0)+1;});
+  const GR=[['Homework',f=>/homework/i.test(f.name)],['Tutorials',f=>/^Tutorial/.test(f.name)],['Exam-style word problems',f=>/word problems|application problems/i.test(f.name)],['Midterms and keys',f=>/Midterm/.test(f.name)],['Notes and formula sheet',f=>/notes|Formula/i.test(f.name)]];
+  const rows=fs=>fs.map(([f,i])=>`<a class="frow" href="${f.f}" target="_blank" rel="noopener"><span>${esc(f.name)}</span><span class="kick">${f.sol?'Solutions':cnt[i]?cnt[i]+' question'+(cnt[i]>1?'s':'')+' on this site':'PDF'}</span></a>`).join('');
+  const all=FILES.map((f,i)=>[f,i]);
+  const key=f=>f.name.replace(/: solutions$| solutions$| marking key$/,'').replace(/, Version [AI]\)$/,')');
+  $('#view').innerHTML=`<p class="kick">From the course files</p><h2 class="title">Files</h2>
+  <p class="lede">The original PDFs, so you can see whole question sets as they were handed out. Each course question on this site also has an “Open file” link that jumps to its page.</p>
+  ${GR.map(([g,t])=>{const fs=all.filter(([f])=>t(f)).sort((a,b)=>key(a[0]).localeCompare(key(b[0]),undefined,{numeric:true})||a[0].sol-b[0].sol);return fs.length?`<div class="sec"><h3>${g}</h3></div><div class="card flist">${rows(fs)}</div>`:'';}).join('')}`;
+}
 /* ---------- formula / search ---------- */
 function formulaView(){$('#view').innerHTML=`<p class="kick">From the course files</p><h2 class="title">APSC 172 formula sheet</h2><p class="lede">The sheet provided in exams. Practise with it beside you.</p>${D.formula.map(p=>`<div class="card" style="padding:8px;background:#fff">${img(p)}</div>`).join('')}`;}
 function searchView(){
@@ -243,7 +312,7 @@ function route(){
   const h=location.hash.slice(1)||'plan';document.body.classList.remove('nav');$('#view').onclick=null;
   $$('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.r===(TOP[h]?'units':h)));
   if(TOP[h]){if(route.last!==h)tf={d:0,k:'',rec:false,hide:false,n:15};topicView(h);}
-  else if(h==='mock')mockView();else if(h==='hard')hardView();else if(h==='formula')formulaView();else if(h==='search')searchView();else planView();
+  else if(h==='mock')mockView();else if(h==='hard')hardView();else if(h==='formula')formulaView();else if(h==='bank')bankView();else if(h==='files')filesView();else if(h==='search')searchView();else planView();
   route.last=h;tree();window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);

@@ -17,7 +17,9 @@ A second site, for APSC 172 (Engineering Analysis I), is in [`apsc172/`](apsc172
 - 5 modules, 35 topics: in-class notes first, then course questions (homework, tutorials, midterms, word problems) from easy to max, each with a "Show solution" toggle
 - Planner that suggests questions for the time you have, by day before the exam
 - Mock final generator in the midterms' format, and a bank of hard problems
+- Question bank: pick units or topics, difficulty and sources to get one page of just those questions
+- "Open file" links on every course question that open the original PDF at its page, and a Files page listing all the PDFs
 - Course formula sheet and search
 - Progress is saved in your browser's localStorage
 
-Files: `index.html`, `app.js` (routing and rendering), `data.js` (questions and topics), `gen.js` (generated practice, hard problems and mock exam templates), `img/` (notes and formula sheet), `p/` (question and solution images bundled per topic).
+Files: `index.html`, `app.js` (routing and rendering), `data.js` (questions and topics), `gen.js` (generated practice, hard problems and mock exam templates), `img/` (notes and formula sheet), `p/` (question and solution images bundled per topic), `files/` (the original course PDFs).
