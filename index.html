@@ -3,24 +3,104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>APSC 169 Final Exam Study Site</title>
-<meta name="claude:search" content="A study website for a first-year sustainable engineering design course: unit-by-unit lecture notes with key slides, followed by practice questions ordered from easy to hard with show-solution toggles. Includes a randomized timed mock final exam generator, challenge problems, past papers grouped by source, a formula sheet and progress tracking. Like an interactive exam review guide or course workbook.">
-<link rel="stylesheet" href="style.css">
+<title>Final exam review · first-year engineering</title>
+<meta name="description" content="Final exam study sites for first-year engineering courses: APSC 169, APSC 172 and APSC 182. Notes, practice questions with solutions, mock finals and harder problems.">
+<script>
+/* Old links to the APSC 169 site (which used to live here) carry a #route: send them on. */
+if (location.hash.length > 1) location.replace('apsc169/' + location.hash);
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Same family as the three course sites: an exam booklet on graph paper. Each card carries its course's ink colour. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f8,#111418);--paper:light-dark(#ffffff,#1a1e24);--ink:light-dark(#1b1f24,#e7e9ec);--mute:light-dark(#5d6672,#9aa3ae);
+--line:light-dark(#dde3ea,#2b313a);--grid:light-dark(#e7ecf2,#1a2028);
+--c169:light-dark(#1f4e8c,#7fb0f0);--c172:light-dark(#2456c9,#86a8ff);--c182:light-dark(#0b6b6b,#6fd2cc)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;
+background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+main{max-width:1080px;margin:0 auto;padding:clamp(32px,7vw,80px) max(4vw,16px) 48px}
+.kicker{margin:0;color:var(--mute);font-size:14px;font-weight:500;letter-spacing:.02em}
+h1{margin:6px 0 10px;font-size:clamp(30px,5vw,44px);line-height:1.12;font-weight:700;letter-spacing:-.01em}
+.lede{margin:0;max-width:60ch;color:var(--mute);font-size:17px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px;margin-top:36px;padding:0;list-style:none}
+.card{--c:var(--ink);display:flex;flex-direction:column;height:100%;background:var(--paper);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:12px;padding:22px 22px 18px;color:inherit;text-decoration:none;
+box-shadow:0 1px 2px rgba(0,0,0,.05);transition:transform .15s,box-shadow .15s,border-color .15s}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 26px rgba(0,0,0,.12);border-color:var(--c)}
+.card.c169{--c:var(--c169)}.card.c172{--c:var(--c172)}.card.c182{--c:var(--c182)}
+.code{margin:0;font-size:30px;font-weight:700;line-height:1.1;color:var(--c)}
+.name{margin:4px 0 0;font-size:18px;font-weight:600}
+.when{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.chip{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:500;border:1px solid var(--line);color:var(--mute)}
+.chip.soon{color:var(--c);border-color:var(--c)}
+.desc{margin:14px 0 0;color:var(--mute);font-size:15px}
+.feat{margin:12px 0 0;padding:0;list-style:none;font-size:14.5px}
+.feat li{position:relative;padding-left:16px;margin:5px 0}
+.feat li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--c)}
+.go{margin-top:auto;padding-top:18px;font-weight:600;color:var(--c)}
+.go span{display:inline-block;transition:transform .15s}
+.card:hover .go span{transform:translateX(4px)}
+footer{margin-top:40px;color:var(--mute);font-size:14px;max-width:70ch}
+@media(prefers-reduced-motion:reduce){.card,.go span{transition:none}.card:hover{transform:none}.card:hover .go span{transform:none}}
+</style>
 </head>
 <body>
-<header class="topbar">
-  <button id="menuBtn" class="menu-btn" aria-label="Open navigation">☰</button>
-  <a href="#home" class="brand">APSC 169 <span>Sustainable Engineering Design · Final Review</span></a>
-  <div class="top-progress" id="topProgress"></div>
-</header>
-<div class="layout">
-  <nav id="sidebar" class="sidebar" aria-label="Units"></nav>
-  <main id="main" class="main" tabindex="-1"></main>
-</div>
-<div id="lightbox" class="lightbox" hidden><img alt=""><p></p></div>
-<script src="data1.js"></script>
-<script src="data2.js"></script>
-<script src="gen.js"></script>
-<script src="app.js"></script>
+<main>
+  <p class="kicker">UBC Okanagan · first-year engineering · 2026W1</p>
+  <h1>Final exam review</h1>
+  <p class="lede">One study site per course: in-class notes first, then course questions from easy to hard with solutions, a mock final and harder problems. Pick a course.</p>
+
+  <ul class="cards">
+    <li><a class="card c169" href="apsc169/">
+      <p class="code">APSC 169</p>
+      <p class="name">Sustainable Engineering Design</p>
+      <p class="desc">17 units of lecture notes and key slides, each followed by practice questions.</p>
+      <ul class="feat">
+        <li>148 questions, easy to hard, with solutions</li>
+        <li>Timed mock final with auto-marked multiple choice</li>
+        <li>Challenge problems and past papers by source</li>
+      </ul>
+      <span class="go">Open APSC 169 <span aria-hidden="true">→</span></span>
+    </a></li>
+
+    <li><a class="card c172" href="apsc172/">
+      <p class="code">APSC 172</p>
+      <p class="name">Engineering Analysis I</p>
+      <div class="when" data-exam="2026-12-14T00:00" data-label="Mon, Dec 14"></div>
+      <p class="desc">5 modules and 35 topics of notes, homework, tutorial, midterm and word problems.</p>
+      <ul class="feat">
+        <li>Day-by-day study planner for the time you have</li>
+        <li>Mock final in the midterms’ format</li>
+        <li>Hard-problem bank and formula sheet</li>
+      </ul>
+      <span class="go">Open APSC 172 <span aria-hidden="true">→</span></span>
+    </a></li>
+
+    <li><a class="card c182" href="apsc182/">
+      <p class="code">APSC 182</p>
+      <p class="name">Matter and Energy I</p>
+      <div class="when" data-exam="2026-12-21T19:00" data-label="Mon, Dec 21 · 7 PM · Gym"></div>
+      <p class="desc">6 modules: heat, gases, thermodynamics, thermochemistry, kinetics and equilibrium, electrochemistry.</p>
+      <ul class="feat">
+        <li>288 course questions, easy to max, with solutions</li>
+        <li>Timed 150-minute mock final from all modules</li>
+        <li>Harder problems and easily confused ideas</li>
+      </ul>
+      <span class="go">Open APSC 182 <span aria-hidden="true">→</span></span>
+    </a></li>
+  </ul>
+
+  <footer>Each course keeps its own progress in this browser. Nothing is uploaded.</footer>
+</main>
+<script>
+document.querySelectorAll('.when[data-exam]').forEach(function (el) {
+  var exam = new Date(el.dataset.exam), now = new Date();
+  var a = new Date(now.getFullYear(), now.getMonth(), now.getDate()), b = new Date(exam.getFullYear(), exam.getMonth(), exam.getDate());
+  var d = Math.round((b - a) / 864e5), txt = d > 1 ? 'in ' + d + ' days' : d === 1 ? 'tomorrow' : d === 0 ? 'today' : 'done';
+  el.innerHTML = '<span class="chip">Final · ' + el.dataset.label + '</span>' + (d >= 0 ? '<span class="chip soon">' + txt + '</span>' : '');
+});
+</script>
 </body>
 </html>

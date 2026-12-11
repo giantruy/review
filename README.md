@@ -1,6 +1,10 @@
-# APSC 169 Final Exam Study Site
+# Final Exam Review Sites
 
-A static study website for APSC 169 (Sustainable Engineering Design). Open `index.html` in a browser; there is no build step.
+Study sites for first-year engineering courses, published at <https://giantruy.github.io/review/>. The root `index.html` is a course picker with one card per course; each course lives in its own folder and has a "Courses" link back to the picker. Everything is static, with no build step: serve the repo with any web server (for example `python3 -m http.server`, then visit `/`). Each site saves progress in the browser's localStorage under its own key.
+
+## APSC 169 Final Exam Study Site
+
+A study site for APSC 169 (Sustainable Engineering Design), in [`apsc169/`](apsc169/). Old links to the repo root with a `#route` are forwarded there.
 
 - 17 units: lecture notes and key slides, then practice questions ordered easy to hard with "Show solution" toggles
 - Mock final exam generator (randomized, timed, auto-graded multiple choice)
@@ -8,11 +12,11 @@ A static study website for APSC 169 (Sustainable Engineering Design). Open `inde
 - Past papers grouped by source, formula sheet, coverage checklist
 - Progress is saved in your browser's localStorage
 
-Files: `data1.js` / `data2.js` (unit content), `gen.js` (question generators), `app.js` (routing and rendering), `img/` (slides and answer-key scans).
+Files (in `apsc169/`): `index.html`, `style.css`, `data1.js` / `data2.js` (unit content), `gen.js` (question generators), `app.js` (routing and rendering), `img/` (slides and answer-key scans).
 
 ## APSC 172 Final Exam Study Site
 
-A second site, for APSC 172 (Engineering Analysis I), is in [`apsc172/`](apsc172/). Open `apsc172/index.html` through a local web server (for example `python3 -m http.server`, then visit `/apsc172/`), because it fetches its question images from `apsc172/p/`.
+The APSC 172 site (Engineering Analysis I) is in [`apsc172/`](apsc172/). Open `apsc172/index.html` through a local web server (for example `python3 -m http.server`, then visit `/apsc172/`), because it fetches its question images from `apsc172/p/`.
 
 - 5 modules, 35 topics: in-class notes first, then course questions (homework, tutorials, midterms, word problems) from easy to max, each with a "Show solution" toggle
 - Planner that suggests questions for the time you have, by day before the exam
@@ -24,7 +28,7 @@ Files: `index.html`, `app.js` (routing and rendering), `data.js` (questions and 
 
 ## APSC 182 Final Exam Study Site
 
-A third site, for APSC 182 (Matter and Energy I), is in [`apsc182/`](apsc182/). Open it through a local web server (for example `python3 -m http.server`, then visit `/apsc182/`) or on GitHub Pages.
+The APSC 182 site (Matter and Energy I) is in [`apsc182/`](apsc182/). Open it through a local web server (for example `python3 -m http.server`, then visit `/apsc182/`) or on GitHub Pages.
 
 - 6 modules, 32 topics (heat, gases, thermodynamics, thermochemistry, kinetics/equilibrium/acids and bases, free energy and electrochemistry): typed notes and the annotated lecture slides first, then 288 course questions (lecture examples, iClickers, tutorials, all 59 assignment questions, practice midterm, Q&A sessions, Extra Practice, Lecture 22 review) from easy to max, each with a "Show solution" toggle; official solution scans where they exist
 - New practice questions where the course had none
