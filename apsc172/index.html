@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APSC 172 final exam study site</title>
+<meta name="claude:search" content="An exam-prep study website for a first-year engineering calculus course (functions, limits, derivatives, applications, integration). Each topic shows the in-class notes first, then course questions ordered easy to hard with show-solution toggles. Includes a 3-day time-based study planner, a randomized mock final exam generator with timer, and a bank of hard and commonly-confused problems. Looks like a clean exam booklet on graph paper.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE: calm, exam-week study tool — clinical and quick to scan.
+   IDEA: an exam booklet clipped over engineering graph paper; questions are paper slips.
+   PICTURE: the planner's day-by-day countdown and the session list are the picture on the home view.
+   COLOUR and TYPE: white paper, graphite ink, graph-paper blue for controls, marking-pen red for mistakes/marks. IBM Plex Sans.
+   LAYOUT: sticky unit sidebar (drawer on phones), one content column up to 980px, question slips stacked. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f9,#111418);--paper:light-dark(#ffffff,#1a1e24);--ink:light-dark(#1b1f24,#e7e9ec);--mute:light-dark(#5d6672,#9aa3ae);
+--line:light-dark(#dde3ea,#2b313a);--grid:light-dark(#e6ecf5,#1c222b);--blue:light-dark(#2456c9,#86a8ff);--blue2:light-dark(#e8efff,#1d2a47);
+--red:light-dark(#c8352b,#ff8177);--red2:light-dark(#fdecea,#3a1f1d);--ok:light-dark(#1f7a52,#6fd3a2);--ok2:light-dark(#e5f5ec,#16302a);
+--d1:light-dark(#4f8de0,#7fb0ff);--d2:light-dark(#2456c9,#94a9ff);--d3:light-dark(#b8571c,#ffab73);--d4:light-dark(#c8352b,#ff8177)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:10px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line)}
+.top h1{font-size:17px;margin:0;font-weight:700;letter-spacing:0}
+.top .sp{flex:1}
+.menu{display:none;border:1px solid var(--line);background:var(--paper);border-radius:8px;min-height:44px;padding:0 14px}
+.tabs{display:flex;gap:4px;overflow-x:auto}
+.tabs a{flex:none;text-decoration:none;color:var(--ink);padding:8px 12px;border-radius:8px;font-weight:500;font-size:15px}
+.tabs a.on{background:var(--blue2);color:var(--blue)}
+.wrap{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:calc(100vh - 60px)}
+nav.side{position:sticky;top:61px;height:calc(100vh - 61px);overflow:auto;padding:14px 12px 40px;border-right:1px solid var(--line);background:var(--paper)}
+.side input{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+.unit{margin-top:14px}
+.unit>b{display:block;font-size:13px;color:var(--mute);font-weight:600;padding:4px 8px}
+.side a.tp{display:flex;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:7px;text-decoration:none;color:var(--ink);font-size:14.5px;line-height:1.3}
+.side a.tp:hover{background:var(--bg)}.side a.tp.on{background:var(--blue2);color:var(--blue);font-weight:600}
+.side a.tp i{font-style:normal;color:var(--mute);font-size:12.5px;flex:none}
+.meter{height:4px;background:var(--line);border-radius:3px;overflow:hidden;margin:3px 8px 0}
+.meter span{display:block;height:100%;background:var(--ok)}
+main{padding:clamp(18px,3vw,40px) max(4vw,16px) 80px;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+.col{max-width:980px;margin:0 auto}
+h2.title{font-size:clamp(28px,4vw,42px);line-height:1.08;margin:6px 0 10px;text-wrap:balance}
+.kick{color:var(--mute);font-size:15px;margin:0}
+.lede{max-width:70ch;color:var(--mute)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:16px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--paper);border-radius:999px;min-height:40px;padding:6px 14px;font-size:14.5px}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn{border:0;background:var(--blue);color:#fff;border-radius:9px;min-height:44px;padding:8px 18px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--blue);border:1px solid var(--blue)}
+.btn.red{background:var(--red)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;border:1px solid currentColor;white-space:nowrap}
+.d1{color:var(--d1)}.d2{color:var(--d2)}.d3{color:var(--d3)}.d4{color:var(--d4)}
+.dots{letter-spacing:1px}
+.qc{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin:14px 0;overflow:hidden}
+.qc.ok{border-color:var(--ok)}.qc.miss{border-color:var(--red)}
+.qh{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px}
+.qh .src{color:var(--mute);flex:1 1 260px}
+.qh .tag{font-size:12.5px;font-weight:600;color:var(--blue);background:var(--blue2);border-radius:6px;padding:2px 8px}
+.qh .tag.gen{color:var(--d3);background:light-dark(#fff1e6,#33241a)}
+.qh .min{color:var(--mute);white-space:nowrap}
+.qb{padding:14px 16px;background:#fff;color:#1b1f24}
+.qb img{display:block;width:100%;max-width:780px;height:auto;margin:0 auto}
+.qb .html{font-size:16.5px;max-width:780px;margin:0 auto}
+.qf{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px 14px;border-top:1px solid var(--line)}
+.qf .sp{flex:1}
+.mk{border:1px solid var(--line);background:var(--paper);border-radius:8px;min-height:40px;padding:4px 12px;font-size:14px}
+.mk.on[data-v=ok]{background:var(--ok2);border-color:var(--ok);color:var(--ok);font-weight:600}
+.mk.on[data-v=miss]{background:var(--red2);border-color:var(--red);color:var(--red);font-weight:600}
+.mk.on[data-v=rev]{background:var(--blue2);border-color:var(--blue);color:var(--blue);font-weight:600}
+.sol{display:none;border-top:2px dashed var(--line);background:#fff;color:#1b1f24;padding:14px 16px}
+.qc.open .sol{display:block}
+.sol .lab{font-size:13px;font-weight:600;margin-bottom:8px;color:#2456c9}
+.sol .lab.gen{color:#b8571c}
+.sol img{display:block;width:100%;max-width:780px;height:auto;margin:0 auto 8px}
+.sol .html{max-width:780px;margin:0 auto;font-size:16px}
+.sol .note{font-size:13.5px;color:#5d6672;margin:0 auto 8px;max-width:780px}
+.tip{font-size:14px;color:#5d6672}
+table.mini{border-collapse:collapse;margin:8px 0}table.mini td{border:1px solid #ccd;padding:4px 8px}
+.notes{background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:18px 0}
+.notes summary{cursor:pointer;padding:14px 18px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:10px;min-height:44px}
+.notes summary::-webkit-details-marker{display:none}
+.notes .pages{background:#fff}
+.notes img{display:block;width:100%;height:auto}
+.sec{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:30px 0 6px;flex-wrap:wrap}
+.sec h3{font-size:22px;margin:0}
+.filters{position:sticky;top:61px;z-index:5;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line)}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:30px;flex-wrap:wrap}
+.pager a{flex:1 1 220px;text-decoration:none;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 16px;color:var(--ink)}
+.pager small{display:block;color:var(--mute)}
+.days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.day{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--paper);text-align:left;min-height:44px}
+.day b{display:block;font-size:18px}.day span{font-size:13.5px;color:var(--mute)}
+.day.on{border:2px solid var(--blue);background:var(--blue2)}
+.count{font-size:clamp(40px,7vw,64px);font-weight:700;line-height:1}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;display:flex}
+.bar .g{background:var(--ok)}.bar .r{background:var(--red)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+.tbl td.n{text-align:right;white-space:nowrap}
+.choices{display:grid;gap:8px;margin-top:10px;max-width:780px;margin-inline:auto}
+.choice{text-align:left;border:1px solid #cfd6e0;background:#fff;color:#1b1f24;border-radius:9px;min-height:44px;padding:8px 12px}
+.choice.pick{border:2px solid #2456c9;background:#eef3ff}
+.choice.right{border:2px solid #1f7a52;background:#e5f5ec}.choice.wrong{border:2px solid #c8352b;background:#fdecea}
+.timer{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--red)}
+.selfm{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px}
+.selfm button{min-width:44px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.selfm button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.empty{color:var(--mute);padding:20px;text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:14px;color:var(--mute)}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}nav.side{position:fixed;left:0;top:61px;width:min(330px,88vw);z-index:30;transform:translateX(-102%);transition:transform .2s;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+ body.nav nav.side{transform:none}.menu{display:inline-flex;align-items:center}.filters{top:61px}}
+@media(max-width:600px){.top h1{display:none}.days{grid-template-columns:1fr}.hero{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.qh .src{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){nav.side{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="menu" id="menuBtn" aria-label="Open topic list">Topics</button>
+  <h1>APSC 172 · Final exam prep</h1>
+  <span class="sp"></span>
+  <nav class="tabs" aria-label="Sections">
+    <a href="#plan" data-r="plan">Planner</a><a href="#u1t1" data-r="units">Units</a><a href="#mock" data-r="mock">Mock final</a><a href="#hard" data-r="hard">Hard problems</a><a href="#formula" data-r="formula">Formula sheet</a>
+  </nav>
+</header>
+<div class="wrap">
+  <nav class="side" id="side" aria-label="Units and topics">
+    <input id="search" type="search" placeholder="Search topics or sources (e.g. Tutorial 8)" aria-label="Search">
+    <div id="tree"></div>
+  </nav>
+  <main><div class="col" id="view"><p class="empty">Loading the course material…</p></div></main>
+</div>
+<script src="data.js"></script>
+<script src="gen.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>
