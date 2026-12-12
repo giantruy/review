@@ -1,0 +1,7 @@
+# The readable site and the keys live next to this repo, in ../src and ../secrets, and are never committed.
+# These patterns are a second guard in case a copy lands in here by mistake.
+src/
+secrets/
+*.key
+accounts.json
+node_modules/

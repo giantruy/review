@@ -1,40 +1,38 @@
-# Final Exam Review Sites
+# Final exam review (sign-in required)
 
-Study sites for first-year engineering courses, published at <https://giantruy.github.io/review/>. The root `index.html` is a course picker with one card per course; each course lives in its own folder and has a "Courses" link back to the picker. Everything is static, with no build step: serve the repo with any web server (for example `python3 -m http.server`, then visit `/`). Each site saves progress in the browser's localStorage under its own key.
+Study sites for first-year engineering courses, published at <https://giantruy.github.io/review/>.
+The course pages are encrypted: this repository holds only ciphertext and a sign-in page. Ask the owner for an account.
 
-## APSC 169 Final Exam Study Site
+## How the lock works
 
-A study site for APSC 169 (Sustainable Engineering Design), in [`apsc169/`](apsc169/). Old links to the repo root with a `#route` are forwarded there.
+- `vault/` holds every course page as a separate AES-256-GCM blob. File names are keyed hashes and the page path is bound into each blob, so neither names nor contents can be read or swapped. `vault/manifest.bin` (also encrypted) maps paths to blobs.
+- `users.json` holds, for each account, the site key wrapped with a key derived from that account's password (PBKDF2-SHA256, 600,000 rounds, random salt). Usernames are stored only as hashes. **No password is stored here.**
+- `index.html` and `404.html` are the sign-in page (`login.js`). A correct password unwraps the site key in the browser, which keeps a non-extractable copy for 12 hours (or 30 days with "keep me signed in"). `sw.js`, a service worker, then decrypts each page as the browser asks for it. The password never leaves the browser.
+- Deep links work: `/review/apsc182/#mock` shows the sign-in form, then opens that page.
 
-- 17 units: lecture notes and key slides, then practice questions ordered easy to hard with "Show solution" toggles
-- Mock final exam generator (randomized, timed, auto-graded multiple choice)
-- Challenge problems with random-variant generators
-- Past papers grouped by source, formula sheet, coverage checklist
-- Progress is saved in your browser's localStorage
+## For the owner
 
-Files (in `apsc169/`): `index.html`, `style.css`, `data1.js` / `data2.js` (unit content), `gen.js` (question generators), `app.js` (routing and rendering), `img/` (slides and answer-key scans).
+The readable site and the keys live next to this repo and are never committed:
 
-## APSC 172 Final Exam Study Site
+```
+review-site/
+  public/    this repo
+  src/       readable course sites
+  secrets/   master.key and accounts.json (usernames and passwords)
+```
 
-The APSC 172 site (Engineering Analysis I) is in [`apsc172/`](apsc172/). Open `apsc172/index.html` through a local web server (for example `python3 -m http.server`, then visit `/apsc172/`), because it fetches its question images from `apsc172/p/`.
+From `public/`:
 
-- 5 modules, 35 topics: in-class notes first, then course questions (homework, tutorials, midterms, word problems) from easy to max, each with a "Show solution" toggle
-- Planner that suggests questions for the time you have, by day before the exam
-- Mock final generator in the midterms' format, and a bank of hard problems
-- Course formula sheet and search
-- Progress is saved in your browser's localStorage
+| Task | Command |
+|---|---|
+| Publish edits made in `src/` | `node tools/site.mjs build`, then commit and push |
+| Add an account (generates a strong password) | `node tools/site.mjs add <username>` |
+| New password / remove / list | `node tools/site.mjs passwd <username>` · `remove <username>` · `list` |
+| Cut off everyone who signed in before (new site key) | `node tools/site.mjs rotate` |
+| Lost `master.key`: rebuild it from any account | `node tools/site.mjs recover <username>` |
+| Check the vault (or the live site) against `src/` | `node tools/site.mjs verify` · `verify --live https://giantruy.github.io/review/` |
+| Test locally | `node tools/site.mjs serve`, then open <http://localhost:8190/review/> |
 
-Files: `index.html`, `app.js` (routing and rendering), `data.js` (questions and topics), `gen.js` (generated practice, hard problems and mock exam templates), `img/` (notes and formula sheet), `p/` (question and solution images bundled per topic).
+`build` installs a pre-commit check that refuses any commit containing a password, the site key, or an unencrypted page from `src/`.
 
-## APSC 182 Final Exam Study Site
-
-The APSC 182 site (Matter and Energy I) is in [`apsc182/`](apsc182/). Open it through a local web server (for example `python3 -m http.server`, then visit `/apsc182/`) or on GitHub Pages.
-
-- 6 modules, 32 topics (heat, gases, thermodynamics, thermochemistry, kinetics/equilibrium/acids and bases, free energy and electrochemistry): typed notes and the annotated lecture slides first, then 288 course questions (lecture examples, iClickers, tutorials, all 59 assignment questions, practice midterm, Q&A sessions, Extra Practice, Lecture 22 review) from easy to max, each with a "Show solution" toggle; official solution scans where they exist
-- New practice questions where the course had none
-- Timed mock final generator (quick, 80 min or full 150 min) in the exam's MC / short / long answer format, with auto-marked multiple choice and self-marking
-- Harder problems with fresh numbers each draw, plus a bank of rarely tested points and easily confused ideas
-- Typed formula sheet with common Appendix C/D/E data, search, by-source view, and a review list
-- Progress is saved in your browser's localStorage
-
-Files: `index.html`, `app.js` (routing and rendering), `aq.js` (assignment question text), `d1.js`–`d6.js` (modules), `formula.js`, `gen.js` (mock and hard-problem generators), `s/` (annotated lecture slides), `img/` (figures and solution scans), `PROMPT.md` (the build spec).
+Removing an account stops new sign-ins, but a browser already signed in keeps working until its sign-in ends. Run `rotate` to end those at once.

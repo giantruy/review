@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Final exam review</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Same paper as the course picker behind it: graph-paper page, white sheet, the three course inks across the top. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f8,#111418);--paper:light-dark(#ffffff,#1a1e24);--ink:light-dark(#1b1f24,#e7e9ec);--mute:light-dark(#5d6672,#9aa3ae);
+--line:light-dark(#d5dce4,#323a44);--grid:light-dark(#e7ecf2,#1a2028);--field:light-dark(#ffffff,#14181d);
+--c169:light-dark(#1f4e8c,#7fb0f0);--c172:light-dark(#2456c9,#86a8ff);--c182:light-dark(#0b6b6b,#6fd2cc);
+--accent:var(--c182);--on-accent:light-dark(#ffffff,#0c1114);--bad:light-dark(#b42318,#ff9b8f)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:28px 16px;color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;
+background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.sheet{position:relative;width:100%;max-width:404px;overflow:hidden;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:34px 28px 22px;
+box-shadow:0 1px 2px rgba(0,0,0,.05),0 16px 44px rgba(0,0,0,.09)}
+.sheet::before{content:"";position:absolute;inset:0 0 auto;height:6px;background:linear-gradient(90deg,var(--c169) 0 33.4%,var(--c172) 0 66.7%,var(--c182) 0)}
+.kicker{margin:0;color:var(--mute);font-size:13px;font-weight:500;letter-spacing:.02em}
+h1{margin:4px 0 6px;font-size:28px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.lede{margin:0;color:var(--mute)}
+.lede b{color:var(--ink);font-weight:600;word-break:break-all}
+.note{margin:16px 0 0;padding:9px 12px;border-radius:9px;background:color-mix(in srgb,var(--accent) 10%,transparent);font-size:14.5px}
+label{display:block;margin:18px 0 6px;font-size:14px;font-weight:600}
+.field{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--ink)}
+.field:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
+.field[aria-invalid=true]{border-color:var(--bad)}
+.pw{position:relative}
+.pw .field{padding-right:74px}
+.peek{position:absolute;right:6px;top:50%;transform:translateY(-50%);font:inherit;font-size:13.5px;font-weight:600;padding:6px 10px;border:0;border-radius:6px;background:none;color:var(--mute);cursor:pointer}
+.peek:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.caps{margin:6px 0 0;font-size:13.5px;color:var(--mute)}
+.keep{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;font-size:14.5px;font-weight:400}
+.keep input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent)}
+.keep small{display:block;color:var(--mute);font-size:13px}
+.err{margin:16px 0 0;padding:9px 12px;border-radius:9px;border:1px solid color-mix(in srgb,var(--bad) 50%,transparent);background:color-mix(in srgb,var(--bad) 9%,transparent);color:var(--bad);font-size:14.5px}
+.btn{display:flex;width:100%;align-items:center;justify-content:center;gap:10px;margin-top:20px;padding:12px 16px;font:inherit;font-size:16px;font-weight:600;
+color:var(--on-accent);background:var(--accent);border:0;border-radius:9px;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{cursor:progress;filter:saturate(.7)}
+.btn.ghost{color:var(--ink);background:none;border:1px solid var(--line);margin-top:10px}
+.btn.ghost:hover{border-color:var(--ink);filter:none}
+a.btn{text-decoration:none}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:turn .7s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}
+.fine{display:flex;gap:9px;margin:22px 0 0;padding-top:16px;border-top:1px solid var(--line);color:var(--mute);font-size:13.5px;line-height:1.5}
+.fine svg{flex:none;margin-top:2px}
+.fine p{margin:0}
+.fine p+p{margin-top:4px}
+.loading{display:flex;align-items:center;gap:10px;color:var(--mute)}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
+</style>
+</head>
+<body>
+<main class="sheet">
+  <p class="kicker">UBC Okanagan · first-year engineering · 2026W1</p>
+
+  <section class="panel" id="p-load">
+    <h1>Final exam review</h1>
+    <p class="loading"><span class="spin" aria-hidden="true"></span>Opening…</p>
+  </section>
+
+  <section class="panel" id="p-signin" hidden>
+    <h1>Final exam review</h1>
+    <p class="lede" id="lede">Sign in to open the course sites.</p>
+    <p class="note" id="note" role="status" hidden></p>
+    <form id="form" method="post" novalidate>
+      <label for="user">Username</label>
+      <input class="field" id="user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" required>
+      <label for="pw">Password</label>
+      <div class="pw">
+        <input class="field" id="pw" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+        <button class="peek" id="peek" type="button" aria-controls="pw" aria-pressed="false">Show</button>
+      </div>
+      <p class="caps" id="caps" hidden>Caps Lock is on.</p>
+      <label class="keep"><input type="checkbox" id="keep"><span>Keep me signed in for 30 days<small>Otherwise you're signed out after 12 hours. Leave this off on shared computers.</small></span></label>
+      <p class="err" id="err" role="alert" hidden></p>
+      <button class="btn" id="go" type="submit"><span class="spin" id="go-spin" aria-hidden="true" hidden></span><span id="go-label">Sign in</span></button>
+    </form>
+    <div class="fine">
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1a3.5 3.5 0 0 0-3.5 3.5V7H4a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 4 15h8a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 12 7h-.5V4.5A3.5 3.5 0 0 0 8 1Zm2 6H6V4.5a2 2 0 1 1 4 0V7Z"/></svg>
+      <div><p>The course pages are encrypted. Your password unlocks them inside this browser and is never sent anywhere.</p><p>No account? Ask the site owner for one.</p></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-notfound" hidden>
+    <h1>Page not found</h1>
+    <p class="lede">There's no page at <code id="nf-path"></code>. You're signed in as <b id="nf-user"></b>.</p>
+    <a class="btn" id="nf-home" href="./">Go to the course list</a>
+    <button class="btn ghost" id="nf-out" type="button">Sign out</button>
+  </section>
+
+  <section class="panel" id="p-unsupported" hidden>
+    <h1>This browser can't open the site</h1>
+    <p class="lede">The course pages are decrypted by a small background script (a service worker), and this browser won't run it. Private windows in some browsers block it. Open the link in a normal window of Chrome, Edge, Firefox or Safari.</p>
+    <p class="caps" id="u-why"></p>
+  </section>
+
+  <noscript><style>#p-load{display:none}</style><h1>Final exam review</h1><p class="lede">Turn on JavaScript to sign in.</p></noscript>
+</main>
+<script src="/review/login.js" defer></script>
+</body>
+</html>

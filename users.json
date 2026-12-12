@@ -1,0 +1,15 @@
+{
+ "v": 1,
+ "kdf": {
+  "name": "PBKDF2",
+  "hash": "SHA-256",
+  "iter": 600000
+ },
+ "users": {
+  "d24540611f8136f22008ce39a718288374b7ec63cf4ca060d0ba061cdf20df0c": {
+   "s": "pou6/Fyvhp47Gmcih4iVAQ==",
+   "i": "uGTyWZ3qWNXF1+2A",
+   "w": "+nXx1qFEPIA6ZjDTT+cF+6UFvaa//a5+wnxtEA+A14P8bRBQFto3atVWIdtZ1M17"
+  }
+ }
+}
