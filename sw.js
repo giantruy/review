@@ -9,7 +9,7 @@
 const SCOPE = new URL(self.registration.scope);
 const BASE = SCOPE.pathname;
 const enc = new TextEncoder();
-const PUBLIC = /^(?:sw\.js|login\.js|users\.json|404\.html|vault\/.*|tools\/.*)$/;
+const PUBLIC = /^(?:sw\.js|login\.js|users\.json|404\.html|manage\/.*|vault\/.*|tools\/.*)$/;
 
 let cur = null;   // signed-in state: { s: session, m: manifest, t: when it was read, p: read in flight }
 

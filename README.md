@@ -10,6 +10,16 @@ The course pages are encrypted: this repository holds only ciphertext and a sign
 - `index.html` and `404.html` are the sign-in page (`login.js`). A correct password unwraps the site key in the browser, which keeps a non-extractable copy for 12 hours (or 30 days with "keep me signed in"). `sw.js`, a service worker, then decrypts each page as the browser asks for it. The password never leaves the browser.
 - Deep links work: `/review/apsc182/#mock` shows the sign-in form, then opens that page.
 
+## Manager accounts
+
+The two manager accounts (listed by username hash under `"managers"` in `users.json`) can create accounts, reset passwords and remove accounts at <https://giantruy.github.io/review/manage/>, from any browser, with no command line.
+
+- Signing in there with a manager password unlocks the site key in that tab only; new accounts get it wrapped with their own password, in the same format as `tools/site.mjs`. Other accounts get "managers only".
+- To save straight to the site, a manager adds a GitHub fine-grained token for this repo with **Contents: Read and write** (optionally remembered on that device, encrypted with the site key). Without a token, download `users.json` and upload it to the repo.
+- The manager check runs in the browser: the real protection on the account list is that only people who can write to this repo can change `users.json`.
+- Accounts made on the manage page are not in `secrets/accounts.json`, so `rotate` can't carry them over: make them again after a rotate.
+- Change who the managers are with `node tools/site.mjs manager add <username>` · `manager remove <username>` · `manager list`.
+
 ## For the owner
 
 The readable site and the keys live next to this repo and are never committed:

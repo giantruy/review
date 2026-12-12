@@ -13,6 +13,7 @@
  *   node tools/site.mjs passwd <user> [--password P]
  *   node tools/site.mjs remove <user> [--rotate]
  *   node tools/site.mjs list
+ *   node tools/site.mjs manager add|remove <user>  who can use the account page at /review/manage/ (list: show them)
  *   node tools/site.mjs rotate                     new site key: re-encrypts everything and signs everyone out
  *   node tools/site.mjs recover <user>             rebuild secrets/master.key from an account's password
  *   node tools/site.mjs verify [--live URL]        decrypt the vault (local, or the live site) and compare with src
@@ -42,7 +43,7 @@ const KEYFILE = path.join(SECRETS, 'master.key');
 const ACCOUNTS = path.join(SECRETS, 'accounts.json');
 const ITER = 600000;
 const MOUNT = '/review/';
-const RESERVED = /^(?:sw\.js|login\.js|users\.json|404\.html|vault\/|tools\/)/;   // public files: a page can't use these paths
+const RESERVED = /^(?:sw\.js|login\.js|users\.json|404\.html|manage\/|vault\/|tools\/)/;   // public files: a page can't use these paths
 const JUNK = new Set(['Thumbs.db', 'desktop.ini']);
 
 const TYPES = {
@@ -268,6 +269,7 @@ function remove(name, opts) {
   if (!acc.accounts[name] && !users.users[id]) die(`There's no account called ${name}.`);
   delete acc.accounts[name];
   delete users.users[id];
+  if (users.managers) users.managers = users.managers.filter((m) => m !== id);
   saveAccounts(acc);
   saveUsers(users);
   console.log(`Removed ${name}: they can't sign in again once users.json is pushed.`);
@@ -288,6 +290,27 @@ function list() {
   if (extra) console.log(`+ ${extra} account(s) in users.json with no saved password`);
 }
 
+function manager(sub, raw) {
+  const users = loadUsers(), acc = loadAccounts();
+  users.managers = users.managers || [];
+  if (sub === 'list' || !sub) {
+    const known = Object.keys(acc.accounts).filter((n) => users.managers.includes(uid(n)));
+    console.log(`${users.managers.length} manager account(s)${known.length ? ': ' + known.join(', ') : ''}`);
+    return;
+  }
+  const name = checkName(raw), id = uid(name);
+  if (sub === 'add') {
+    if (!users.users[id]) die(`There's no account called ${name}. Add it first: node tools/site.mjs add ${name}`);
+    if (!users.managers.includes(id)) users.managers.push(id);
+    console.log(`${name} is a manager: they can create accounts at /review/manage/.`);
+  } else if (sub === 'remove') {
+    users.managers = users.managers.filter((m) => m !== id);
+    console.log(`${name} is no longer a manager.`);
+  } else die('Usage: node tools/site.mjs manager add|remove|list [username]');
+  saveUsers(users);
+  console.log('To publish: commit and push users.json.');
+}
+
 function rotate() {
   const acc = loadAccounts(), users = loadUsers();
   const names = Object.keys(acc.accounts);
@@ -297,10 +320,11 @@ function rotate() {
   const master = crypto.randomBytes(32);
   const fresh = { v: 1, kdf: { name: 'PBKDF2', hash: 'SHA-256', iter: ITER }, users: {} };
   for (const n of names) { const [id, ent] = wrap(master, n, acc.accounts[n].password, ITER); fresh.users[id] = ent; }
+  if (users.managers) fresh.managers = users.managers.filter((m) => fresh.users[m]);
   writeMaster(master);
   saveUsers(fresh);
   console.log(`New site key. ${names.length} account(s) keep their passwords; everyone signs in again.`);
-  if (lost) console.log(`${lost} account(s) with no saved password were dropped.`);
+  if (lost) console.log(`${lost} account(s) with no saved password were dropped (accounts made on the manage page have none: make them again there).`);
   build();
 }
 
@@ -477,11 +501,12 @@ switch (cmd) {
   case 'passwd': setPassword(checkName(args[0]), opts, false); break;
   case 'remove': remove(checkName(args[0]), opts); break;
   case 'list': list(); break;
+  case 'manager': manager(args[0], args[1]); break;
   case 'rotate': rotate(); break;
   case 'recover': await recover(checkName(args[0]), opts); break;
   case 'verify': await verify(opts); break;
   case 'export': exportVault(args[0]); break;
   case 'serve': serve(args[0]); break;
   case 'check': check(); break;
-  default: die('Commands: build, add, passwd, remove, list, rotate, recover, verify, export, serve, check (see the top of tools/site.mjs)');
+  default: die('Commands: build, add, passwd, remove, list, manager, rotate, recover, verify, export, serve, check (see the top of tools/site.mjs)');
 }
