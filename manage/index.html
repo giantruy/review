@@ -83,6 +83,10 @@ code{font:14px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:bre
 .stat b{display:block;font-size:22px;color:var(--ink)}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12.5px;font-weight:600;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink)}
 .pill.off{background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.nav{display:flex;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.nav a{display:inline-block;font-size:14px;font-weight:600;padding:5px 13px;border:1px solid var(--line);border-radius:999px;color:var(--mute);text-decoration:none}
+.nav a:hover{color:var(--ink);border-color:var(--ink)}
+.nav a[aria-current=page]{color:var(--paper);background:var(--ink);border-color:var(--ink)}
 .btn.danger{background:var(--bad)}
 </style>
   <noscript><style>#p-load{display:none}.sheet{max-width:560px}
@@ -109,6 +113,10 @@ code{font:14px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:bre
 .stat b{display:block;font-size:22px;color:var(--ink)}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12.5px;font-weight:600;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--ink)}
 .pill.off{background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.nav{display:flex;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.nav a{display:inline-block;font-size:14px;font-weight:600;padding:5px 13px;border:1px solid var(--line);border-radius:999px;color:var(--mute);text-decoration:none}
+.nav a:hover{color:var(--ink);border-color:var(--ink)}
+.nav a[aria-current=page]{color:var(--paper);background:var(--ink);border-color:var(--ink)}
 .btn.danger{background:var(--bad)}
 </style><h1>Final exam review</h1><p class="lede">Turn on JavaScript to sign in.</p></noscript>
 </main>
@@ -120,6 +128,7 @@ code{font:14px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;word-break:bre
 <body>
 <main class="sheet">
   <p class="kicker">Final exam review · managers only</p>
+  <nav aria-label="Site"><ul class="nav"><li><a href="../">Courses</a></li><li><a href="./" aria-current="page">Manage accounts</a></li></ul></nav>
 
   <section class="panel" id="p-load">
     <h1>Manage accounts</h1>
