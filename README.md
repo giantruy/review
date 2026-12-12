@@ -12,13 +12,18 @@ The course pages are encrypted: this repository holds only ciphertext and a sign
 
 ## Manager accounts
 
-The two manager accounts (listed by username hash under `"managers"` in `users.json`) can create accounts, reset passwords and remove accounts at <https://giantruy.github.io/review/manage/>, from any browser, with no command line.
+The manager accounts (giantruy and happy, listed by username hash under `"managers"` in `users.json`) run accounts at <https://giantruy.github.io/review/manage/>, also reachable from the **Manage accounts** tab on the course list (only managers see it). Manager accounts can't be removed or disabled there.
 
-- Signing in there with a manager password unlocks the site key in that tab only; new accounts get it wrapped with their own password, in the same format as `tools/site.mjs`. Other accounts get "managers only".
-- To save straight to the site, a manager adds a GitHub fine-grained token for this repo with **Contents: Read and write** (optionally remembered on that device, encrypted with the site key). Without a token, download `users.json` and upload it to the repo.
-- The manager check runs in the browser: the real protection on the account list is that only people who can write to this repo can change `users.json`.
-- Accounts made on the manage page are not in `secrets/accounts.json`, so `rotate` can't carry them over: make them again after a rotate.
-- Change who the managers are with `node tools/site.mjs manager add <username>` · `manager remove <username>` · `manager list`.
+- **Create** an account (username, generated password, optional note and "access until" date). It saves straight to the repo and works about a minute later.
+- **Accounts made here** are listed with their usernames, passwords and notes. For each one: copy sign-in details, set or clear an access-until date, disable/enable, give a new password, edit the note, remove.
+- A browser signed in to an account that was removed, disabled, ran past its date or got a new password is signed out on its next page load (`sw.js` checks `users.json`). Past its date, the sign-in page refuses it.
+- **My password** changes a manager's own password.
+
+How it's kept private: managers have a second key, the manager key, wrapped with their password under `"mgr.keys"`. It encrypts the account list (with passwords) and a GitHub token under `"mgr.list"` and `"mgr.token"`. Other accounts can't read either.
+
+**One-time setup for direct saving:** a static site can only change `users.json` with a GitHub token. The repo owner makes a fine-grained token (Settings → Developer settings → Fine-grained tokens; only this repo; **Contents: Read and write**) and pastes it once on the manage page's Saving tab. After that, both managers save directly. If the token expires, paste a new one there. Until then, changes can be downloaded as `users.json` and uploaded by hand.
+
+Owner commands: `node tools/site.mjs manager list` · `manager add <username> --by <existing manager>` · `manager remove <username>`. After `rotate`, accounts made on the manage page show as "Not on the site": press **Enable** on each.
 
 ## For the owner
 

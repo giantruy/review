@@ -45,6 +45,8 @@
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
   const fail = (msg, extra) => Object.assign(new Error(msg), extra);
+  /* An account's access-until date (users.json "x", set on the manage page) includes that whole day. */
+  const untilEnd = (x) => new Date(x + 'T23:59:59').getTime();
 
   function show(id) {
     for (const p of document.querySelectorAll('.panel')) p.hidden = p.id !== id;
@@ -69,11 +71,13 @@
       raw = new Uint8Array(await crypto.subtle.decrypt(
         { name: 'AES-GCM', iv: unb64(acct.i), additionalData: enc.encode('review-wrap:v1:' + id) }, kek, unb64(acct.w)));
     } catch { throw fail('bad login', { bad: true }); }
+    if (acct.x && Date.now() > untilEnd(acct.x)) { raw.fill(0); throw fail('ended', { ended: acct.x }); }
     const ikm = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
     raw.fill(0);
-    return crypto.subtle.deriveKey(
+    const key = await crypto.subtle.deriveKey(
       { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc.encode('review-vault:v1:enc') },
       ikm, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    return { key, wrap: acct.i, until: acct.x ? untilEnd(acct.x) : Infinity };
   }
 
   async function signOut() {
@@ -128,9 +132,10 @@
       showError('');
       setBusy(true);
       try {
-        const key = await unlock(user, pw);
+        const { key, wrap, until } = await unlock(user, pw);
         const now = Date.now();
-        await putKV('session', { key, user: norm(user), at: now, exp: now + ($('keep').checked ? 30 * 864e5 : 12 * 36e5) });
+        // wrap: which password entry signed in, so sw.js can sign this browser out after a password reset.
+        await putKV('session', { key, user: norm(user), wrap, at: now, exp: Math.min(until, now + ($('keep').checked ? 30 * 864e5 : 12 * 36e5)) });
         try { await delKV('notice'); } catch { /* none */ }
         sessionStorage.removeItem(RELOADS);
         const sw = navigator.serviceWorker;
@@ -141,6 +146,7 @@
       } catch (err) {
         setBusy(false);
         showError(err.bad ? 'Wrong username or password.'
+          : err.ended ? 'This account\'s access ended on ' + new Date(err.ended + 'T12:00:00').toLocaleDateString() + '. Ask a manager if you still need it.'
           : err.net ? "Couldn't reach the site. Check your connection and try again."
           : "Couldn't sign in: " + err.message + '.');
         $('pw').select();
@@ -196,7 +202,9 @@
     if (s) { try { await delKV('session'); } catch { /* gone */ } notice = notice || 'ended'; }
     if (notice) {
       try { await delKV('notice'); } catch { /* gone */ }
-      $('note').textContent = 'You were signed out. Sign in again to continue.';
+      $('note').textContent = notice === 'revoked'
+        ? 'You were signed out: this account was removed, disabled, its access ended, or its password changed. Ask a manager if this is a mistake.'
+        : 'You were signed out. Sign in again to continue.';
       $('note').hidden = false;
     }
     const rel = decodeURIComponent(location.pathname.slice(BASE.length)).replace(/index\.html$/, '');

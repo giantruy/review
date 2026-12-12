@@ -49,6 +49,28 @@ async function session(fresh) {
   return cur;
 }
 
+/* Is the signed-in account still allowed in? Checked against users.json on each page load (at most every 5
+   seconds): an account that was removed or disabled, is past its access-until date, or got a new password
+   (its entry no longer matches the one it signed in with) is signed out. If users.json can't be read
+   (offline), the session carries on. */
+let allowed = { at: 0, t: 0, ok: true };
+async function stillAllowed(s) {
+  if (allowed.at === s.at && Date.now() - allowed.t < 5000) return allowed.ok;
+  let ok = true;
+  try {
+    const r = await fetch(BASE + 'users.json', { cache: 'no-cache' });
+    if (r.ok) {
+      const db = await r.json();
+      const h = await crypto.subtle.digest('SHA-256', enc.encode('review-user:v1:' + s.user));
+      const id = Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, '0')).join('');
+      const a = db.users && db.users[id];
+      ok = !!a && !(a.x && Date.now() > new Date(a.x + 'T23:59:59').getTime()) && !(s.wrap && a.i !== s.wrap);
+    }
+  } catch { /* offline: keep going */ }
+  allowed = { at: s.at, t: Date.now(), ok };
+  return ok;
+}
+
 const gunzip = (buf) => new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 
 function decrypt(key, buf, label) {
@@ -93,6 +115,11 @@ async function serve(req, url, rel) {
   const nav = req.mode === 'navigate';
   const c = await session(nav);
   if (!c) return fetch(req);
+  if (nav && !(await stillAllowed(c.s))) {
+    if (cur === c) cur = null;
+    try { await kv('readwrite', (st) => { st.delete('session'); return st.put('revoked', 'notice'); }); } catch { /* ignore */ }
+    return fetch(req);
+  }
 
   let m;
   try { m = await manifest(c, nav); }

@@ -20,5 +20,23 @@
  "managers": [
   "d24540611f8136f22008ce39a718288374b7ec63cf4ca060d0ba061cdf20df0c",
   "2156cce454ad36450c8c4aa249b6707b9a8860a292028c129ba57a5ec0f412d0"
- ]
+ ],
+ "mgr": {
+  "keys": {
+   "d24540611f8136f22008ce39a718288374b7ec63cf4ca060d0ba061cdf20df0c": {
+    "s": "RT+RqjdZCi6v+lmEk3cSXA==",
+    "i": "VCcAKI51u7fey69Z",
+    "w": "HtpAX4ve0ctOQTJE7AjYHvGIiPaKdgD0vhzeHVjrHozUlQRxRlRJfdFgs6SzOLeu"
+   },
+   "2156cce454ad36450c8c4aa249b6707b9a8860a292028c129ba57a5ec0f412d0": {
+    "s": "2KYBe3iN1ISD4WPPDVwDfQ==",
+    "i": "nMaRYJtETdMx4ZeA",
+    "w": "sRo9cKwMDm/GnWkwHkG3QAWHuepMUVTjZi08bKA5+V+iNIYmcnYbBcqy3/qqkPxb"
+   }
+  },
+  "list": {
+   "i": "UnyqQFt3036b58GA",
+   "c": "QVPsRatpAxqgsfKpEJlQjDOOVX44fw8CN1KpQ2X+MpNj1CpTdxlsGyJ0OL071E3ePipPFQIJ8y12vigA+CNneD4Q+lA4+pk/miGvpcGVnspWxtRh4OHIKlZZHONTho/U+xjTmTqqjEI+vchSxNdSmp4DV0+6ztJSSWUluLsD2ltp/f2K9d5xBwW955DbcjwEqKk/Ppo35amvT0U6RTAR35/nPdin2Y6qLIjkko5QvlVMMIWY6omHod8xBg1psJUiiyANfRFDWNJ85Q0="
+  }
+ }
 }

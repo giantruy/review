@@ -1,17 +1,21 @@
-/* Account manager for the review site: only the accounts listed in users.json "managers" can use it.
+/* Account manager for the review site: only the manager accounts can use it.
  *
- * A manager signs in with their own password, which unlocks the site key K here in the browser
- * (exactly as login.js does). New accounts get K wrapped with their own password, in the same format
- * tools/site.mjs writes:
- *   id = SHA-256("review-user:v1:" + username)
- *   w  = AES-256-GCM(PBKDF2-SHA256(password, 16-byte salt, iter), iv, K, aad "review-wrap:v1:" + id)
- * K stays in this tab's memory only and is wiped on sign-out or after 15 idle minutes.
+ * Keys:
+ *  - K, the site key. Every account's entry in users.json.users wraps it (see login.js, tools/site.mjs):
+ *      id = SHA-256("review-user:v1:" + username)
+ *      w  = AES-256-GCM(PBKDF2-SHA256(password, salt, iter), iv, K, aad "review-wrap:v1:" + id)
+ *  - MK, the manager key. Only managers' entries in users.json.mgr.keys wrap it, the same way with
+ *    aad "review-mgr:v1:" + id. Everyone with an account has K; only managers have MK.
+ *    MK encrypts (AES-256-GCM, keys from HKDF) two things kept in users.json.mgr:
+ *      list   the accounts made here: username, password, note, who made it, access-until date, disabled
+ *      token  a GitHub token (Contents read/write on this repo), so changes save straight to the repo
  *
- * Saving: with a GitHub token (Contents read/write on this repo) each change is committed to
- * users.json through the GitHub API. Without one, the manager downloads users.json and uploads it.
+ * Each change re-reads users.json from GitHub, applies the change, and commits it, so two managers
+ * working at once don't overwrite each other. Without a saved token, changes can be downloaded instead.
  *
- * The manager list is checked here in the browser, so it decides who sees the controls; what actually
- * protects the account list is that only people who can write to the repo can change users.json.
+ * An account's optional access-until date is users.json.users[id].x ("YYYY-MM-DD", last day included).
+ * login.js refuses an account past that date, and sw.js signs out a browser whose account was removed,
+ * disabled, expired or given a new password, on its next page load.
  */
 (() => {
   'use strict';
@@ -20,9 +24,8 @@
   const REPO = BASE.split('/').filter(Boolean)[0] || 'review';
   const BRANCH = 'main';
   const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
-  const TOKEN_KEY = 'review-manage:token';
-  const IDLE_MS = 15 * 60 * 1000;
-  const enc = new TextEncoder();
+  const IDLE_MS = 20 * 60 * 1000;
+  const enc = new TextEncoder(), dec = new TextDecoder();
   const $ = (id) => document.getElementById(id);
 
   const norm = (u) => u.trim().normalize('NFKC').toLowerCase();
@@ -31,14 +34,18 @@
   const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
   const uid = async (name) => hex(await crypto.subtle.digest('SHA-256', enc.encode('review-user:v1:' + name)));
   const fail = (msg, extra) => Object.assign(new Error(msg), extra);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const ended = (x) => !!x && Date.now() > new Date(x + 'T23:59:59').getTime();
+  const fmtDate = (x) => new Date(x + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
   let me = null;        // { name, id }
-  let K = null;         // raw site key (Uint8Array), only while signed in
-  let token = null;     // GitHub token, only while signed in
-  let doc = null;       // latest users.json we know of
-  let docSha = null;    // its blob sha on GitHub, when read through the API
-  let dirty = false;    // doc has changes that are not downloaded or on GitHub yet (no-token mode)
-  let local = false;    // doc holds changes made here without a token (until they are on GitHub)
+  let K = null, MK = null;   // raw keys, only while signed in
+  let token = null;     // GitHub token from users.json.mgr.token
+  let doc = null;       // latest users.json
+  let list = null;      // decrypted manager list
+  let docSha = null;    // users.json blob sha on GitHub
+  let dirty = false;    // unsaved changes (no token): download them
   let idle = 0;
 
   function show(id) { for (const p of document.querySelectorAll('.panel')) p.hidden = p.id !== id; }
@@ -47,32 +54,74 @@
     $('ok').hidden = kind !== 'ok';
     if (kind === 'err') $('err').textContent = html;
     if (kind === 'ok') $('ok').innerHTML = html;
+    if (kind) (kind === 'err' ? $('err') : $('ok')).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  /* ---- users.json: read from GitHub when we have a token (always fresh), else from the site ---- */
-  async function gh(path, init = {}) {
+  /* ---------- crypto ---------- */
+  async function kek(password, salt, iter, usage) {
+    const pwKey = await crypto.subtle.importKey('raw', enc.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, pwKey, { name: 'AES-GCM', length: 256 }, false, [usage]);
+  }
+  async function unwrapWith(entry, aad, password, iter) {
+    if (!entry) return null;
+    try {
+      const k = await kek(password, unb64(entry.s), iter, 'decrypt');
+      return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(entry.i), additionalData: enc.encode(aad) }, k, unb64(entry.w)));
+    } catch { return null; }
+  }
+  async function wrapWith(secret, aad, password, iter) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const k = await kek(password, salt, iter, 'encrypt');
+    const w = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(aad) }, k, secret));
+    return { s: b64(salt), i: b64(iv), w: b64(w) };
+  }
+  /* A user's users.json entry: K wrapped with their password, keeping an access-until date. */
+  async function userEntry(d, id, password, x) {
+    const e = await wrapWith(K, 'review-wrap:v1:' + id, password, d.kdf.iter);
+    if (x) e.x = x;
+    return e;
+  }
+  async function subKey(label) {
+    const ikm = await crypto.subtle.importKey('raw', MK, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc.encode('review-mgr:v1:' + label) },
+      ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function seal(label, obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode('review-mgr:v1:' + label) },
+      await subKey(label), enc.encode(JSON.stringify(obj))));
+    return { i: b64(iv), c: b64(c) };
+  }
+  async function open(label, box) {
+    if (!box) return null;
+    return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.i), additionalData: enc.encode('review-mgr:v1:' + label) },
+      await subKey(label), unb64(box.c))));
+  }
+  const emptyList = () => ({ v: 1, managers: {}, accounts: {} });
+
+  /* ---------- users.json: from GitHub with the token (always fresh), else from the site ---------- */
+  async function gh(path, init = {}, tok = token) {
     let r;
     try {
       r = await fetch(API + path, {
         ...init, cache: 'no-store',
-        headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28', ...(init.headers || {}) },
+        headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + tok, 'X-GitHub-Api-Version': '2022-11-28' },
       });
     } catch { throw fail("couldn't reach GitHub"); }
-    if (r.status === 401) throw fail('GitHub refused the token (it may have expired)', { auth: true });
+    if (r.status === 401) throw fail('GitHub refused the saved token (it may have expired or been deleted). Set up saving again on the Saving tab', { auth: true });
     if (r.status === 403 || r.status === 404) {
       const j = await r.json().catch(() => ({}));
       throw fail(`the token can't ${init.method === 'PUT' ? 'write to' : 'read'} ${OWNER}/${REPO} (${j.message || 'HTTP ' + r.status})`, { auth: true });
     }
     return r;
   }
-  async function readDoc() {
-    if (token) {
-      const r = await gh(`/contents/users.json?ref=${BRANCH}`);
+  async function readDoc(tok = token) {
+    if (tok) {
+      const r = await gh(`/contents/users.json?ref=${BRANCH}`, {}, tok);
       if (!r.ok) throw fail('GitHub: HTTP ' + r.status);
       const j = await r.json();
       docSha = j.sha;
-      return JSON.parse(new TextDecoder().decode(unb64(j.content.replace(/\s/g, ''))));
+      return JSON.parse(dec.decode(unb64(j.content.replace(/\s/g, ''))));
     }
     let r;
     try { r = await fetch(BASE + 'users.json', { cache: 'no-cache' }); } catch { throw fail("couldn't reach the site"); }
@@ -81,69 +130,33 @@
   }
   const serialize = (d) => JSON.stringify(d, null, 1) + '\n';   // same layout as tools/site.mjs
 
-  /* Apply a change. With a token: re-read users.json from GitHub, apply, commit; retry if someone else
-     committed in between. Without: apply to our copy and ask for a download. */
-  async function change(apply, message) {
-    if (!token) {
-      if (!local) doc = await readDoc();
-      const res = await apply(doc);
-      dirty = local = true;
-      refreshStats();
+  /* Apply a change to (users.json, manager list) and save it. */
+  async function change(apply, message, tok = token) {
+    if (!tok) {
+      const res = await apply(doc, list);
+      doc.mgr.list = await seal('list', list);
+      dirty = true;
+      render();
       return { res, saved: false };
     }
     for (let attempt = 0; ; attempt++) {
-      const fresh = await readDoc();
-      const res = await apply(fresh);
+      const d = await readDoc(tok);
+      if (!d.mgr || !d.mgr.keys || !d.mgr.keys[me.id]) throw fail('users.json on GitHub has no manager key for you; ask the site owner');
+      const l = (await open('list', d.mgr.list)) || emptyList();
+      const res = await apply(d, l);
+      d.mgr.list = await seal('list', l);
       const r = await gh('/contents/users.json', {
         method: 'PUT',
-        body: JSON.stringify({ message, content: b64(enc.encode(serialize(fresh))), sha: docSha, branch: BRANCH }),
-      });
-      if (r.ok) { doc = fresh; docSha = (await r.json()).content.sha; refreshStats(); return { res, saved: true }; }
-      if ((r.status === 409 || r.status === 422) && attempt < 2) continue;   // users.json changed meanwhile
+        body: JSON.stringify({ message, content: b64(enc.encode(serialize(d))), sha: docSha, branch: BRANCH }),
+      }, tok);
+      if (r.ok) { doc = d; list = l; docSha = (await r.json()).content.sha; render(); return { res, saved: true }; }
+      if ((r.status === 409 || r.status === 422) && attempt < 3) continue;   // someone saved in between: redo on top
       const j = await r.json().catch(() => ({}));
       throw fail('GitHub did not save it: ' + (j.message || 'HTTP ' + r.status));
     }
   }
 
-  /* ---- crypto (matches login.js and tools/site.mjs) ---- */
-  async function kek(password, salt, iter, usage) {
-    const pwKey = await crypto.subtle.importKey('raw', enc.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, pwKey, { name: 'AES-GCM', length: 256 }, false, [usage]);
-  }
-  async function unwrap(d, id, password) {
-    const a = d.users[id];
-    if (!a) return null;
-    try {
-      const k = await kek(password, unb64(a.s), d.kdf.iter, 'decrypt');
-      return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(a.i), additionalData: enc.encode('review-wrap:v1:' + id) }, k, unb64(a.w)));
-    } catch { return null; }
-  }
-  async function wrap(id, password, iter) {
-    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-    const k = await kek(password, salt, iter, 'encrypt');
-    const w = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode('review-wrap:v1:' + id) }, k, K));
-    return { s: b64(salt), i: b64(iv), w: b64(w) };
-  }
-  /* A key from K for keeping the GitHub token on this device: unreadable until a manager signs in. */
-  async function tokenKey() {
-    const ikm = await crypto.subtle.importKey('raw', K, 'HKDF', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: enc.encode('review-manage:v1:token') },
-      ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  }
-  async function saveToken(t) {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await tokenKey(), enc.encode(t)));
-    localStorage.setItem(TOKEN_KEY, JSON.stringify({ i: b64(iv), c: b64(c) }));
-  }
-  async function loadToken() {
-    try {
-      const s = JSON.parse(localStorage.getItem(TOKEN_KEY));
-      if (!s) return null;
-      return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(s.i) }, await tokenKey(), unb64(s.c)));
-    } catch { return null; }   // none, or saved under an older site key
-  }
-
-  /* ---- usernames and passwords (same rules as tools/site.mjs) ---- */
+  /* ---------- usernames and passwords (same rules as tools/site.mjs) ---------- */
   function checkName(raw) {
     const n = norm(raw || '');
     if (!n) throw fail('Enter a username.');
@@ -153,11 +166,7 @@
   const ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';   // no i, l, o, 0, 1
   function genPassword() {
     const out = [];
-    while (out.length < 16) {
-      for (const b of crypto.getRandomValues(new Uint8Array(32))) {
-        if (b < 248 && out.length < 16) out.push(ALPHA[b % 31]);   // 248 = 8 * 31: no bias
-      }
-    }
+    while (out.length < 16) for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 248 && out.length < 16) out.push(ALPHA[b % 31]);
     return [0, 4, 8, 12].map((i) => out.slice(i, i + 4).join('')).join('-');
   }
   function checkStrength(pw, name) {
@@ -168,12 +177,20 @@
     if (weak.some((w) => w && low.includes(w))) throw fail('That password contains a common word or the username. Press New for a generated one.');
   }
   const isManager = (d, id) => Array.isArray(d.managers) && d.managers.includes(id);
+  function checkUntil(x) {
+    if (!x) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(x)) throw fail('Pick a date for "access until".');
+    if (x < today()) throw fail('"Access until" is in the past. Pick today or later, or leave it empty.');
+    return x;
+  }
 
-  /* ---- sign in / out ---- */
+  /* ---------- sign in / out ---------- */
   function wipe() {
     if (K) K.fill(0);
-    K = null; me = null; token = null; doc = null; docSha = null; dirty = local = false;
-    for (const id of ['pw', 'c-pw', 'p-pw', 'g-token']) $(id).value = '';
+    if (MK) MK.fill(0);
+    K = MK = null; me = null; token = null; doc = null; list = null; docSha = null; dirty = false;
+    for (const id of ['pw', 'c-pw', 'm-pw', 'g-token']) $(id).value = '';
+    $('list').innerHTML = '';
     say();
   }
   function signOut(note) {
@@ -184,7 +201,7 @@
   }
   function poke() {
     clearTimeout(idle);
-    if (K) idle = setTimeout(() => signOut('Signed out after 15 minutes without activity.'), IDLE_MS);
+    if (K) idle = setTimeout(() => signOut('Signed out after 20 minutes without activity.'), IDLE_MS);
   }
 
   $('f-signin').addEventListener('submit', async (ev) => {
@@ -195,23 +212,27 @@
     err.hidden = true;
     $('go').disabled = true; $('go-spin').hidden = false; $('go-label').textContent = 'Checking…';
     try {
-      const d = await readDoc();
+      const d = await readDoc(null);
       const id = await uid(name);
-      const k = await unwrap(d, id, pw);
+      const k = await unwrapWith(d.users[id], 'review-wrap:v1:' + id, pw, d.kdf.iter);
       if (!k) throw fail('Wrong username or password.');
       if (!isManager(d, id)) { k.fill(0); throw fail('This page is only for the manager accounts. Your account can still use the course sites.'); }
-      K = k; me = { name, id }; doc = d;
+      const mk = await unwrapWith(d.mgr && d.mgr.keys && d.mgr.keys[id], 'review-mgr:v1:' + id, pw, d.kdf.iter);
+      if (!mk) { k.fill(0); throw fail('Your manager key is missing or out of date (was your password changed with tools/site.mjs?). The site owner can fix it with: node tools/site.mjs manager add ' + name + ' --by <other manager>.'); }
+      K = k; MK = mk; me = { name, id };
       $('pw').value = '';
-      token = await loadToken();
-      if (token) { try { doc = await readDoc(); } catch (e) { token = null; } }
+      token = (await open('token', d.mgr.token).catch(() => null)) || null;
+      doc = d; list = (await open('list', d.mgr.list)) || emptyList();
+      if (token) {
+        try { doc = await readDoc(); list = (await open('list', doc.mgr.list)) || emptyList(); }
+        catch (e) { say('err', e.message + '.'); }
+      }
       $('me').textContent = name;
       $('c-pw').value = genPassword();
-      $('p-pw').value = genPassword();
-      $('g-keep').checked = !!localStorage.getItem(TOKEN_KEY);
-      refreshStats();
+      $('m-pw').value = genPassword();
+      render();
       show('p-main');
-      tab(token ? 'create' : 'github');
-      if (!token) say('ok', '<p>To save changes straight to the site, add a GitHub token below. You can also make changes now and download <code>users.json</code> at the end.</p>');
+      tab(token ? 'accounts' : 'saving');
       poke();
     } catch (e) {
       err.textContent = e.message.endsWith('.') ? e.message : "Couldn't sign in: " + e.message + '.';
@@ -228,15 +249,7 @@
   window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   for (const t of ['pointerdown', 'keydown']) document.addEventListener(t, poke, { passive: true });
 
-  function refreshStats() {
-    if (!doc) return;
-    $('n-acc').textContent = Object.keys(doc.users).length;
-    $('n-man').textContent = (doc.managers || []).length;
-    $('gh-state').textContent = token ? 'GitHub' : dirty ? 'download' : 'manual';
-    $('g-dl').textContent = dirty ? 'Download users.json (has unsaved changes)' : 'Download users.json';
-  }
-
-  /* ---- tabs ---- */
+  /* ---------- tabs ---------- */
   function tab(name) {
     for (const b of document.querySelectorAll('.tab')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
     for (const p of document.querySelectorAll('[data-pane]')) p.hidden = p.id !== 't-' + name;
@@ -244,110 +257,219 @@
   for (const b of document.querySelectorAll('.tab')) b.addEventListener('click', () => { tab(b.dataset.tab); say(); });
   for (const b of document.querySelectorAll('[data-gen]')) b.addEventListener('click', () => { $(b.dataset.gen).value = genPassword(); });
 
-  /* Run an action with the form's button disabled and errors shown. */
-  function action(formId, fn) {
-    $(formId).addEventListener('submit', async (ev) => {
-      ev.preventDefault();
-      if (!K) return signOut();
-      const btn = $(formId).querySelector('button[type=submit]'), label = btn.textContent;
-      btn.disabled = true; btn.textContent = 'Working…'; say();
-      try { await fn(); }
-      catch (e) { say('err', e.message); }
-      finally { btn.disabled = false; btn.textContent = label; poke(); }
-    });
+  /* ---------- the accounts list ---------- */
+  const ids = new Map();   // username -> id (hashing is async, so cache it)
+  async function idOf(n) { if (!ids.has(n)) ids.set(n, await uid(n)); return ids.get(n); }
+
+  function status(a, onSite) {
+    if (a.off) return ['Disabled', 'off'];
+    if (!onSite) return ['Not on the site', 'off'];
+    if (ended(a.x)) return ['Access ended ' + fmtDate(a.x), 'off'];
+    if (a.x) return ['Until ' + fmtDate(a.x), 'warn'];
+    return ['Active', ''];
   }
+  const details = (n, a) => `Site: ${location.origin + BASE}\nUsername: ${n}\nPassword: ${a.p}`;
+
+  async function render() {
+    if (!doc) return;
+    $('n-acc').textContent = Object.keys(doc.users).length;
+    $('n-list').textContent = Object.keys(list.accounts).length;
+    $('gh-state').textContent = token ? 'direct' : dirty ? 'download' : 'not set up';
+    $('s-state').innerHTML = token
+      ? `<b>Direct saving is on.</b> Every change is committed to <code>${esc(OWNER + '/' + REPO)}</code> and goes live in about a minute.`
+      : '<b>Direct saving is not set up yet.</b> Until it is, changes are kept in this tab: download <code>users.json</code> and upload it to the repo.';
+    $('s-setup').hidden = !!token;
+    $('g-forget').hidden = !token;
+    $('g-dl').textContent = dirty ? 'Download users.json (has unsaved changes)' : 'Download users.json';
+
+    const q = norm($('q').value || '');
+    const names = Object.keys(list.accounts).sort((a, b) => (list.accounts[b].c || '').localeCompare(list.accounts[a].c || '') || a.localeCompare(b));
+    const known = new Set();
+    const rows = [];
+    for (const n of names) {
+      const a = list.accounts[n], id = await idOf(n);
+      known.add(id);
+      if (q && !n.includes(q) && !norm(a.note || '').includes(q)) continue;
+      const [label, cls] = status(a, !!doc.users[id]);
+      const open = $('list').querySelector(`details[data-name="${CSS.escape(n)}"]`)?.open;
+      rows.push(`<li><details data-name="${esc(n)}"${open ? ' open' : ''}>
+        <summary><span class="nm">${esc(n)}${a.note ? `<small>${esc(a.note)}</small>` : ''}</span>
+          <span class="pwc">••••-••••-••••-••••</span>
+          <span class="pill ${cls}">${esc(label)}</span></summary>
+        <div class="body">
+          <div class="line"><span class="meta">Password</span><code data-pwv>${esc(a.p)}</code>
+            <button class="mini" type="button" data-act="copy">Copy sign-in details</button></div>
+          <div class="line"><span class="meta">Made ${a.c ? esc(fmtDate(a.c.slice(0, 10))) : ''}${a.by ? ' by ' + esc(a.by) : ''}${a.ch ? ' · password changed ' + esc(fmtDate(a.ch.slice(0, 10))) : ''}</span></div>
+          <div class="line"><label class="meta" for="x-${esc(n)}" style="margin:0">Access until</label>
+            <input class="field" type="date" id="x-${esc(n)}" data-x value="${esc(a.x || '')}">
+            <button class="mini" type="button" data-act="until">Save date</button>
+            <button class="mini" type="button" data-act="nolimit"${a.x ? '' : ' hidden'}>No end date</button></div>
+          <div class="line">
+            ${a.off || !doc.users[id]
+              ? '<button class="mini" type="button" data-act="enable">Enable account</button>'
+              : '<button class="mini" type="button" data-act="disable">Disable account</button>'}
+            <button class="mini" type="button" data-act="passwd">New password</button>
+            <button class="mini" type="button" data-act="note">Edit note</button>
+            <button class="mini bad" type="button" data-act="remove">Remove account</button>
+          </div>
+        </div></details></li>`);
+    }
+    $('list').innerHTML = rows.join('') || `<li class="empty">${q ? 'No account matches.' : 'No accounts made here yet. Create one above.'}</li>`;
+    const mgrIds = new Set(doc.managers || []);
+    const other = Object.keys(doc.users).filter((id) => !known.has(id) && !mgrIds.has(id)).length;
+    const mgrNames = (doc.managers || []).map((id) => list.managers[id] || 'a manager');
+    $('others').textContent = `Manager accounts (can't be removed or disabled): ${mgrNames.join(', ') || 'none'}.`
+      + (other ? ` Plus ${other} account${other > 1 ? 's' : ''} the site owner made with tools/site.mjs (not listed here; passwords aren't stored).` : '');
+  }
+  $('q').addEventListener('input', () => render());
+
   const savedNote = (saved) => saved
-    ? '<p>Saved to GitHub. It works on the sign-in page in about a minute, once the site has updated.</p>'
-    : '<p><b>Not live yet.</b> Download <code>users.json</code> on the GitHub saving tab and upload it to the repo (or add a token there).</p>';
-  function credCard(title, name, pw, saved) {
-    return `<p><b>${esc(title)}</b></p><div class="cred"><span>Site</span><code>${esc(location.origin + BASE)}</code><span>Username</span><code>${esc(name)}</code><span>Password</span><code>${esc(pw)}</code></div>`
-      + '<p>Send these to them privately. The password isn\'t stored anywhere, so copy it now.</p>'
-      + `<p><button class="link" type="button" data-copy="${esc(`Site: ${location.origin + BASE}\nUsername: ${name}\nPassword: ${pw}`)}">Copy sign-in details</button></p>`
-      + savedNote(saved);
+    ? 'Saved. It takes effect on the site in about a minute.'
+    : '<b>Not live yet:</b> direct saving isn\'t set up, so download <code>users.json</code> on the Saving tab and upload it to the repo.';
+
+  /* Run an action with its button disabled and errors shown. */
+  async function run(btn, fn) {
+    if (!K) return signOut();
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Saving…'; say();
+    try { await fn(); }
+    catch (e) { say('err', e.message.endsWith('.') ? e.message : e.message + '.'); }
+    finally { btn.disabled = false; btn.textContent = label; poke(); }
   }
-  $('ok').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-copy]');
-    if (!b) return;
-    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
-    catch { b.textContent = 'Copy failed: select the text above'; }
+
+  $('f-create').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const btn = ev.target.querySelector('button[type=submit]');
+    run(btn, async () => {
+      const name = checkName($('c-user').value), pw = $('c-pw').value, note = $('c-note').value.trim().slice(0, 80);
+      const x = checkUntil($('c-until').value);
+      checkStrength(pw, name);
+      const id = await idOf(name);
+      const { saved } = await change(async (d, l) => {
+        if (d.users[id] || l.accounts[name]) throw fail(`${name} already has an account`);
+        d.users[id] = await userEntry(d, id, pw, x);
+        l.accounts[name] = { p: pw, c: new Date().toISOString(), by: me.name, ...(note ? { note } : {}), ...(x ? { x } : {}) };
+      }, 'Add an account (manage page)');
+      say('ok', `<p><b>Created ${esc(name)}.</b> ${savedNote(saved)}</p><div class="cred"><span>Site</span><code>${esc(location.origin + BASE)}</code><span>Username</span><code>${esc(name)}</code><span>Password</span><code>${esc(pw)}</code></div><p>It's also kept in the list below.</p>`);
+      $('c-user').value = ''; $('c-note').value = ''; $('c-until').value = ''; $('c-pw').value = genPassword();
+    });
   });
 
-  action('t-create', async () => {
-    const name = checkName($('c-user').value), pw = $('c-pw').value;
-    checkStrength(pw, name);
-    const id = await uid(name);
-    const { saved } = await change(async (d) => {
-      if (d.users[id]) throw fail(`${name} already has an account. Use Reset password to give it a new one.`);
-      d.users[id] = await wrap(id, pw, d.kdf.iter);
-    }, 'Add an account (manage page)');
-    say('ok', credCard(`Created ${name}.`, name, pw, saved));
-    $('c-user').value = ''; $('c-pw').value = genPassword();
+  $('list').addEventListener('click', (ev) => {
+    const btn = ev.target.closest('button[data-act]');
+    if (!btn) return;
+    const row = btn.closest('details'), name = row.dataset.name, a = list.accounts[name];
+    if (!a) return;
+    const act = btn.dataset.act;
+    if (act === 'copy') {
+      navigator.clipboard.writeText(details(name, a)).then(() => { btn.textContent = 'Copied'; }, () => { btn.textContent = 'Copy failed: select the text'; });
+      setTimeout(() => { btn.textContent = 'Copy sign-in details'; }, 2000);
+      return;
+    }
+    run(btn, async () => {
+      const id = await idOf(name);
+      const guard = (d, l) => {
+        if (isManager(d, id)) throw fail(`${name} is a manager account and can't be changed here`);
+        if (!l.accounts[name]) throw fail(`${name} is no longer in the list (another manager may have removed it)`);
+        return l.accounts[name];
+      };
+      let msg;
+      if (act === 'remove') {
+        if (!confirm(`Remove ${name}? They can't sign in again, and the account leaves this list.`)) return;
+        const { saved } = await change(async (d, l) => { guard(d, l); delete d.users[id]; delete l.accounts[name]; }, 'Remove an account (manage page)');
+        msg = `<b>Removed ${esc(name)}.</b> ${savedNote(saved)} If they're signed in, they're signed out on their next page load.`;
+      } else if (act === 'disable') {
+        const { saved } = await change(async (d, l) => { guard(d, l).off = true; delete d.users[id]; }, 'Disable an account (manage page)');
+        msg = `<b>Disabled ${esc(name)}.</b> ${savedNote(saved)} They can't sign in until you enable the account again.`;
+      } else if (act === 'enable') {
+        const { saved } = await change(async (d, l) => {
+          const e = guard(d, l);
+          delete e.off;
+          d.users[id] = await userEntry(d, id, e.p, e.x);
+        }, 'Enable an account (manage page)');
+        msg = `<b>Enabled ${esc(name)}.</b> ${savedNote(saved)}` + (ended(a.x) ? ' Their access date has passed, so set a new one for them to get in.' : '');
+      } else if (act === 'passwd') {
+        if (!confirm(`Give ${name} a new password? The old one stops working, and they're signed out.`)) return;
+        const pw = genPassword();
+        const { saved } = await change(async (d, l) => {
+          const e = guard(d, l);
+          e.p = pw; e.ch = new Date().toISOString();
+          if (d.users[id]) d.users[id] = await userEntry(d, id, pw, e.x);
+        }, 'Change an account password (manage page)');
+        msg = `<b>New password for ${esc(name)}:</b> <code>${esc(pw)}</code>. ${savedNote(saved)}`;
+      } else if (act === 'until' || act === 'nolimit') {
+        const x = act === 'nolimit' ? null : checkUntil(row.querySelector('[data-x]').value);
+        if (act === 'until' && !x) throw fail('Pick a date first (or press No end date)');
+        const { saved } = await change(async (d, l) => {
+          const e = guard(d, l);
+          if (x) e.x = x; else delete e.x;
+          if (d.users[id]) { if (x) d.users[id].x = x; else delete d.users[id].x; }
+        }, 'Change an account\'s access date (manage page)');
+        msg = `<b>${esc(name)}</b>: ${x ? 'access until ' + esc(fmtDate(x)) : 'no end date'}. ${savedNote(saved)}`;
+      } else if (act === 'note') {
+        const note = prompt(`Note for ${name} (only managers see it):`, a.note || '');
+        if (note === null) return;
+        const { saved } = await change(async (d, l) => { const e = guard(d, l); if (note.trim()) e.note = note.trim().slice(0, 80); else delete e.note; }, 'Edit an account note (manage page)');
+        msg = `Note saved. ${savedNote(saved)}`;
+      }
+      say('ok', `<p>${msg}</p>`);
+    });
   });
 
-  action('t-passwd', async () => {
-    const name = checkName($('p-user').value), pw = $('p-pw').value;
-    checkStrength(pw, name);
-    const id = await uid(name);
-    const { saved } = await change(async (d) => {
-      if (!d.users[id]) throw fail(`There's no account called ${name}.`);
-      d.users[id] = await wrap(id, pw, d.kdf.iter);
-    }, 'Change an account password (manage page)');
-    say('ok', credCard(`New password for ${name}.`, name, pw, saved));
-    $('p-user').value = ''; $('p-pw').value = genPassword();
+  $('t-mine').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    run(ev.target.querySelector('button[type=submit]'), async () => {
+      const pw = $('m-pw').value;
+      checkStrength(pw, me.name);
+      if (!confirm('Change your password? Write the new one down first.')) return;
+      const { saved } = await change(async (d) => {
+        const x = d.users[me.id] && d.users[me.id].x;
+        d.users[me.id] = await userEntry(d, me.id, pw, x);
+        d.mgr.keys[me.id] = await wrapWith(MK, 'review-mgr:v1:' + me.id, pw, d.kdf.iter);
+      }, 'Change a manager password (manage page)');
+      say('ok', `<p><b>Your new password:</b> <code>${esc(pw)}</code>. ${savedNote(saved)} Use it next time you sign in, here and on the course sites.</p>`);
+      $('m-pw').value = genPassword();
+    });
   });
 
-  action('t-remove', async () => {
-    const name = checkName($('r-user').value);
-    const id = await uid(name);
-    if (id === me.id) throw fail("You can't remove your own account here.");
-    if (!confirm(`Remove the account ${name}? They won't be able to sign in again.`)) return;
-    const { saved } = await change(async (d) => {
-      if (!d.users[id]) throw fail(`There's no account called ${name}.`);
-      if (isManager(d, id)) throw fail(`${name} is a manager account. Managers are changed by the site owner with tools/site.mjs.`);
-      delete d.users[id];
-    }, 'Remove an account (manage page)');
-    say('ok', `<p><b>Removed ${esc(name)}.</b></p>` + savedNote(saved));
-    $('r-user').value = '';
-  });
-
-  action('t-github', async () => {
-    const t = $('g-token').value.trim();
-    if (!t) throw fail('Paste a GitHub token first.');
-    const prev = token;
-    token = t;
-    try {
-      const r = await gh('');
+  $('t-saving').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    run(ev.target.querySelector('button[type=submit]'), async () => {
+      const t = $('g-token').value.trim();
+      if (!t) throw fail('Paste a GitHub token first');
+      const r = await gh('', {}, t);
       const repo = await r.json();
       if (!r.ok) throw fail('GitHub: HTTP ' + r.status);
-      if (repo.permissions && !repo.permissions.push) throw fail(`That token can read ${OWNER}/${REPO} but not write to it.`);
-      if (local) {
-        // Carry unsaved changes over: commit our copy's accounts on top of what's on GitHub.
-        const mine = doc;
-        await change(async (d) => { d.users = mine.users; }, 'Update accounts (manage page)');
-        dirty = local = false;
-      } else doc = await readDoc();
-    } catch (e) { token = prev; throw e; }
-    if ($('g-keep').checked) await saveToken(t); else localStorage.removeItem(TOKEN_KEY);
-    $('g-token').value = '';
-    refreshStats();
-    say('ok', `<p><b>Token works.</b> Changes now save straight to <code>${esc(OWNER + '/' + REPO)}</code>.</p>`);
-    tab('create');
+      if (repo.permissions && !repo.permissions.push) throw fail(`That token can read ${OWNER}/${REPO} but not write to it. Give it Contents: Read and write`);
+      const pending = dirty ? list : null;
+      const pendingUsers = dirty ? doc.users : null;
+      await change(async (d, l) => {
+        if (pending) { d.users = pendingUsers; l.accounts = pending.accounts; }   // carry over changes made before setup
+        d.mgr.token = await seal('token', t);
+      }, 'Set up direct saving for the manage page', t);
+      token = t; dirty = false;
+      $('g-token').value = '';
+      render();
+      say('ok', '<p><b>Direct saving is on</b> for both manager accounts. Changes now save straight to the site.</p>');
+      tab('accounts');
+    });
   });
-  $('g-forget').addEventListener('click', () => {
-    token = null; docSha = null; localStorage.removeItem(TOKEN_KEY); $('g-keep').checked = false;
-    refreshStats(); say('ok', '<p>Token forgotten on this device.</p>');
+  $('g-forget').addEventListener('click', (ev) => {
+    if (!confirm('Remove the saved GitHub token? Changes will need to be downloaded and uploaded by hand until it is set up again. (To make the token useless everywhere, also delete it on GitHub.)')) return;
+    run(ev.target, async () => {
+      await change(async (d) => { delete d.mgr.token; }, 'Remove the manage page\'s saved token');
+      token = null; render();
+      say('ok', '<p>Saved token removed.</p>');
+    });
   });
-  $('g-dl').addEventListener('click', async () => {
-    try {
-      const d = local ? doc : await readDoc();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([serialize(d)], { type: 'application/json' }));
-      a.download = 'users.json';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      say('ok', `<p>Downloaded <code>users.json</code>. Upload it to the repo to replace the old one: on GitHub open <code>${esc(OWNER + '/' + REPO)}</code> → Add file → Upload files → commit to <code>${BRANCH}</code>. It's live about a minute later.</p>`);
-      dirty = false; refreshStats();
-    } catch (e) { say('err', e.message); }
+  $('g-dl').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([serialize(doc)], { type: 'application/json' }));
+    a.download = 'users.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    dirty = false; render();
+    say('ok', `<p>Downloaded <code>users.json</code>. Upload it to the repo to replace the old one: on GitHub open <code>${esc(OWNER + '/' + REPO)}</code> → Add file → Upload files → commit to <code>${BRANCH}</code>.</p>`);
   });
 
   $('g-repo').textContent = OWNER + '/' + REPO;

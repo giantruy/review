@@ -13,7 +13,8 @@
  *   node tools/site.mjs passwd <user> [--password P]
  *   node tools/site.mjs remove <user> [--rotate]
  *   node tools/site.mjs list
- *   node tools/site.mjs manager add|remove <user>  who can use the account page at /review/manage/ (list: show them)
+ *   node tools/site.mjs manager add <user> --by <manager>   make <user> a manager (asks for <manager>'s password)
+ *   node tools/site.mjs manager remove <user> | list         who can use the account page at /review/manage/
  *   node tools/site.mjs rotate                     new site key: re-encrypts everything and signs everyone out
  *   node tools/site.mjs recover <user>             rebuild secrets/master.key from an account's password
  *   node tools/site.mjs verify [--live URL]        decrypt the vault (local, or the live site) and compare with src
@@ -25,6 +26,9 @@
  *   site key K (32 random bytes)  ->  HKDF-SHA256(K, info "review-vault:v1:enc")  = AES-256-GCM page key
  *                                 ->  HKDF-SHA256(K, info "review-vault:v1:name") = HMAC key for blob names and IVs
  *   each account: PBKDF2-SHA256(password, 16-byte salt, 600,000 rounds) = AES-256-GCM key that wraps K
+ *   managers also wrap MK, the manager key, the same way (users.json "mgr.keys", aad "review-mgr:v1:<id>").
+ *   MK encrypts the manage page's account list and GitHub token (users.json "mgr.list", "mgr.token").
+ *   users.json users[id].x = "YYYY-MM-DD": access ends after that day (set on the manage page).
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -145,6 +149,19 @@ function unwrap(users, name, pw) {
   catch { return null; }
 }
 
+function wrapMgr(mk, name, pw, iter) {
+  const id = uid(name), salt = crypto.randomBytes(16), iv = crypto.randomBytes(12);
+  const kek = crypto.pbkdf2Sync(Buffer.from(pw.normalize('NFKC')), salt, iter, 32, 'sha256');
+  return { s: salt.toString('base64'), i: iv.toString('base64'), w: seal(kek, iv, mk, 'review-mgr:v1:' + id).subarray(12).toString('base64') };
+}
+function unwrapMgr(users, name, pw) {
+  const id = uid(name), e = users.mgr && users.mgr.keys && users.mgr.keys[id];
+  if (!e) return null;
+  const kek = crypto.pbkdf2Sync(Buffer.from(pw.normalize('NFKC')), Buffer.from(e.s, 'base64'), users.kdf.iter, 32, 'sha256');
+  try { return unseal(kek, Buffer.concat([Buffer.from(e.i, 'base64'), Buffer.from(e.w, 'base64')]), 'review-mgr:v1:' + id); }
+  catch { return null; }
+}
+
 const ALPHA = 'abcdefghjkmnpqrstuvwxyz23456789';   // no i, l, o, 0, 1: easy to read out and type
 function genPassword() {
   const group = () => Array.from({ length: 4 }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join('');
@@ -255,6 +272,13 @@ function setPassword(name, opts, isNew) {
   const pw = opts.password ?? genPassword();
   if (opts.password != null) checkStrength(pw, name);
   const [, ent] = wrap(master, name, pw, users.kdf.iter);
+  if (users.users[id] && users.users[id].x) ent.x = users.users[id].x;
+  if (!isNew && users.mgr && users.mgr.keys && users.mgr.keys[id]) {
+    const old = acc.accounts[name] && acc.accounts[name].password;
+    const mk = old && unwrapMgr(users, name, old);
+    if (mk) users.mgr.keys[id] = wrapMgr(mk, name, pw, users.kdf.iter);
+    else console.warn(`Warning: ${name} is a manager, and their old password isn't in accounts.json, so their manager key couldn't be moved to the new password.\nFix: node tools/site.mjs manager add ${name} --by <other manager>  (or change it on the manage page instead)`);
+  }
   acc.accounts[name] = { password: pw, created: acc.accounts[name]?.created || today(), ...(isNew ? {} : { changed: today() }) };
   users.users[id] = ent;
   saveAccounts(acc);
@@ -270,6 +294,7 @@ function remove(name, opts) {
   delete acc.accounts[name];
   delete users.users[id];
   if (users.managers) users.managers = users.managers.filter((m) => m !== id);
+  if (users.mgr && users.mgr.keys) delete users.mgr.keys[id];
   saveAccounts(acc);
   saveUsers(users);
   console.log(`Removed ${name}: they can't sign in again once users.json is pushed.`);
@@ -290,7 +315,7 @@ function list() {
   if (extra) console.log(`+ ${extra} account(s) in users.json with no saved password`);
 }
 
-function manager(sub, raw) {
+async function manager(sub, raw, opts) {
   const users = loadUsers(), acc = loadAccounts();
   users.managers = users.managers || [];
   if (sub === 'list' || !sub) {
@@ -301,10 +326,26 @@ function manager(sub, raw) {
   const name = checkName(raw), id = uid(name);
   if (sub === 'add') {
     if (!users.users[id]) die(`There's no account called ${name}. Add it first: node tools/site.mjs add ${name}`);
+    const pw = acc.accounts[name]?.password ?? await askHidden(`Password for ${name}: `);
+    if (!unwrap(users, name, pw)) die(`That isn't ${name}'s password.`);
+    let mk;
+    const hasMgrs = users.mgr && users.mgr.keys && Object.keys(users.mgr.keys).length;
+    if (hasMgrs) {
+      if (!opts.by) die(`Say which manager vouches for ${name}: --by <manager> (their password unlocks the manager key).`);
+      const by = checkName(opts.by);
+      const bpw = acc.accounts[by]?.password ?? await askHidden(`Password for ${by}: `);
+      mk = unwrapMgr(users, by, bpw);
+      if (!mk) die(`${by} isn't a manager, or that isn't their password.`);
+    } else {
+      mk = crypto.randomBytes(32);   // first manager: a new manager key (the manage page makes the account list)
+      users.mgr = { keys: {} };
+    }
+    users.mgr.keys[id] = wrapMgr(mk, name, pw, users.kdf.iter);
     if (!users.managers.includes(id)) users.managers.push(id);
     console.log(`${name} is a manager: they can create accounts at /review/manage/.`);
   } else if (sub === 'remove') {
     users.managers = users.managers.filter((m) => m !== id);
+    if (users.mgr && users.mgr.keys) delete users.mgr.keys[id];
     console.log(`${name} is no longer a manager.`);
   } else die('Usage: node tools/site.mjs manager add|remove|list [username]');
   saveUsers(users);
@@ -320,20 +361,21 @@ function rotate() {
   const master = crypto.randomBytes(32);
   const fresh = { v: 1, kdf: { name: 'PBKDF2', hash: 'SHA-256', iter: ITER }, users: {} };
   for (const n of names) { const [id, ent] = wrap(master, n, acc.accounts[n].password, ITER); fresh.users[id] = ent; }
+  for (const id of Object.keys(fresh.users)) if (users.users[id] && users.users[id].x) fresh.users[id].x = users.users[id].x;
   if (users.managers) fresh.managers = users.managers.filter((m) => fresh.users[m]);
+  if (users.mgr) fresh.mgr = users.mgr;   // the manager key doesn't change; the manage page can restore its accounts
   writeMaster(master);
   saveUsers(fresh);
   console.log(`New site key. ${names.length} account(s) keep their passwords; everyone signs in again.`);
-  if (lost) console.log(`${lost} account(s) with no saved password were dropped (accounts made on the manage page have none: make them again there).`);
+  if (lost) console.log(`${lost} account(s) with no saved password were dropped (accounts made on the manage page: sign in there and press Enable on each).`);
   build();
 }
 
 async function askHidden(q) {
   const stdin = process.stdin;
-  if (!stdin.isTTY) {
-    let s = '';
-    for await (const chunk of stdin) s += chunk;
-    return s.split(/\r?\n/)[0];
+  if (!stdin.isTTY) {   // piped: one line per question
+    if (!askHidden.lines) { let s = ''; for await (const chunk of stdin) s += chunk; askHidden.lines = s.split(/\r?\n/); }
+    return askHidden.lines.shift() ?? '';
   }
   process.stdout.write(q);
   stdin.setRawMode(true);
@@ -492,6 +534,7 @@ for (let i = 0; i < rest.length; i++) {
   else if (a === '--quiet') opts.quiet = true;
   else if (a === '--rotate') opts.rotate = true;
   else if (a === '--force') opts.force = true;
+  else if (a === '--by') opts.by = rest[++i];
   else if (a.startsWith('--')) die(`Unknown option ${a}`);
   else args.push(a);
 }
@@ -501,7 +544,7 @@ switch (cmd) {
   case 'passwd': setPassword(checkName(args[0]), opts, false); break;
   case 'remove': remove(checkName(args[0]), opts); break;
   case 'list': list(); break;
-  case 'manager': manager(args[0], args[1]); break;
+  case 'manager': await manager(args[0], args[1], opts); break;
   case 'rotate': rotate(); break;
   case 'recover': await recover(checkName(args[0]), opts); break;
   case 'verify': await verify(opts); break;
