@@ -50,6 +50,8 @@ From `public/`:
 
 **Reels narration** is recorded, not read by the browser: each course has `reels-audio/` (one mp3 per scene) and `reels-audio.js` (voice, timing and a hash of the script text per clip), made with the open Kokoro text-to-speech model and a cast of eight voices. If a reel's script changes, that scene falls back to the device voice until its clip is re-recorded. **Ask AI** buttons on practice questions come from `common/ask-ai.js`.
 
+If a push doesn't show up on the site, check the "pages build and deployment" run in the Actions tab: GitHub's deploy step sometimes times out. Re-run it there, or push the next commit, which deploys everything.
+
 `build` installs a pre-commit check that refuses any commit containing a password, the site key, or an unencrypted page from `src/`.
 
 Removing an account stops new sign-ins, but a browser already signed in keeps working until its sign-in ends. Run `rotate` to end those at once.
