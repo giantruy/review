@@ -48,7 +48,7 @@ From `public/`:
 | Check the vault (or the live site) against `src/` | `node tools/site.mjs verify` · `verify --live https://giantruy.github.io/review/` |
 | Test locally | `node tools/site.mjs serve`, then open <http://localhost:8190/review/> |
 
-**Reels narration** is recorded, not read by the browser: each course has `reels-audio/` (one mp3 per scene) and `reels-audio.js` (voice, timing and a hash of the script text per clip), made with the open Kokoro text-to-speech model and a cast of eight voices. If a reel's script changes, that scene falls back to the device voice until its clip is re-recorded. **Ask AI** buttons on practice questions come from `common/ask-ai.js`.
+**Reels narration** is recorded, not read by the browser: each course has `reels-audio/` (one mp3 per scene) and `reels-audio.js` (voice, timing and a hash of the script text per clip), made with the open Kokoro text-to-speech model and a cast of eight voices. If a reel's script changes, that scene falls back to the device voice until its clip is re-recorded. Reels rotate through four looks (cartoon duo, 3D block world, obby avatar, 3D math explainer); the 3D scenes are `reels/world3d.js` on a bundled three.js. **Ask AI** buttons on practice questions come from `common/ask-ai.js`.
 
 If a push doesn't show up on the site, check the "pages build and deployment" run in the Actions tab: GitHub's deploy step sometimes times out. Re-run it there, or push the next commit, which deploys everything.
 
